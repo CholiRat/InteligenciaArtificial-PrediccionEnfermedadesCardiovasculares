@@ -50,3 +50,13 @@ python scripts/preprocesar_pliegues.py
 
 Esto genera `data_procesada/` con los 5 pliegues ya imputados, normalizados y balanceados (y la partición de ajuste de hiperparámetros). Una vez generado, cada notebook de `notebooks/` solo lee esos archivos — no hace falta volver a correr el script salvo que cambie `scripts/pipeline.py` (en ese caso, hay que regenerar el caché para que quede consistente).
 
+## Declaración de uso de IA — Etapa 2
+
+Durante esta etapa se emplearon herramientas de inteligencia artificial como apoyo en tareas puntuales de implementación, redacción técnica y visualización, sin sustituir las decisiones metodológicas, la ejecución experimental ni la verificación de los resultados.
+
+- **Daniel Alemán (XGBoost, pipeline compartido, comparación y análisis de sensibilidad — Claude):** Se utilizó **Claude** para estructurar en código decisiones previamente definidas por el equipo (`scripts/pipeline.py`, `scripts/preprocesar_pliegues.py`), mejorar la redacción y el formato de las celdas explicativas en `notebooks/03_xgboost.ipynb`, `05_comparacion_resultados.ipynb` y `06_sensibilidad_ingreso.ipynb`, y generar el código en `matplotlib` para las figuras comparativas a partir de métricas ya calculadas. Asimismo, se empleó el asistente para aclarar conceptos metodológicos (SMOTE/SMOTENC, calibración por grupo y prevención de fuga de datos) antes de su aplicación. Todos los experimentos, hiperparámetros y resultados numéricos (AUROC y métricas de equidad) fueron ejecutados, verificados e interpretados manualmente durante esta revisión, se identificó incluso que SMOTE estándar interpolaba numéricamente variables categóricas sin sentido y se corrigió el flujo completo migrando a SMOTENC.
+- **Sebastián Rodríguez (Random Forest):** _pendiente — completar con la herramienta utilizada y el detalle de uso propio._
+- **Lindsay Marín (Regresión Logística y SVM lineal):** _pendiente — completar con la herramienta utilizada y el detalle de uso propio._
+
+La búsqueda de literatura, el diseño experimental y la interpretación final de los hallazgos fueron realizados íntegramente por los autores.
+
