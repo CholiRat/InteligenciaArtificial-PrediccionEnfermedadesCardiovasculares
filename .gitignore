@@ -1,6 +1,9 @@
 PY-Etapa1-General.*
+_IAR_2026S2_PY01_.*
 __pycache__/
 *.pyc
 NOTAS-REVISION.md
 data_procesada/
+agente/modelo/
 LINK_GITHUB.txt
+.env
