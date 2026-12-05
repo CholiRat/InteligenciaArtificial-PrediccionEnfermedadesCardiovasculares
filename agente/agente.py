@@ -1,13 +1,24 @@
-"""Agente conversacional: recibe una pregunta en lenguaje natural, decide si
-necesita predecir el riesgo cardiovascular de un caso, llama a la
-herramienta correspondiente, y responde en lenguaje natural.
+"""Agente conversacional: recibe una pregunta en lenguaje natural, decide que
+herramienta necesita (o si necesita varias), las llama y responde en lenguaje
+natural. Herramientas disponibles:
+- predecir_riesgo:   riesgo cardiovascular de un caso + explicacion SHAP
+- consultar_equidad: metricas de equidad ya medidas de los 4 modelos
 
 El tool calling se maneja MANUALMENTE (automatic_function_calling=disable)
 porque el modo automatico del SDK falla con "Corrupted thought signature"
 al usar modelos gemini-3.x (ver notebook/notas del equipo).
+
+Registro de invocaciones: si la variable de entorno AGENTE_REGISTRO apunta a
+un archivo, cada pregunta se agrega ahi como una linea JSON (pregunta,
+herramientas llamadas con sus argumentos y resultados, y respuesta final).
+Esta apagado por defecto porque las preguntas contienen datos de salud: se
+activa solo para las pruebas con casos ficticios.
 """
+import json
 import os
 import sys
+import time
+from datetime import datetime
 
 if sys.stdout.encoding != "utf-8":  # consola de Windows (cp1252) no imprime emojis/tildes del LLM
     sys.stdout.reconfigure(encoding="utf-8")
@@ -17,16 +28,29 @@ from google import genai
 from google.genai import types
 
 sys.path.append("..")
+from herramienta_equidad import consultar_equidad
 from herramienta_prediccion import predecir_riesgo
 
 load_dotenv()
 
 MODELO_LLM = "gemini-3.5-flash-lite"
+HERRAMIENTAS = {f.__name__: f for f in (predecir_riesgo, consultar_equidad)}
+MAX_RONDAS = 5  # tope de idas y vueltas con herramientas por pregunta, para no quedar en un ciclo
 
-INSTRUCCION_SISTEMA = """Eres un asistente que estima el riesgo cardiovascular de una persona a
-partir de una descripcion en lenguaje natural, usando la herramienta predecir_riesgo.
+INSTRUCCION_SISTEMA = """Eres un asistente de un estudio sobre riesgo cardiovascular y equidad de
+modelos predictivos. Tienes dos herramientas:
 
-Esa herramienta espera un dict `datos_paciente` con ALGUNAS de estas claves (las que no se
+- predecir_riesgo: estima el riesgo de UNA persona a partir de su descripcion.
+- consultar_equidad: consulta que tan parejos son los 4 modelos del estudio entre grupos de
+  sexo, raza o ingreso. No predice nada sobre una persona.
+
+Usa la que corresponda a la pregunta, o ambas si hace falta (por ejemplo, si alguien pide su
+riesgo y ademas pregunta que tan confiable es el modelo para su grupo). Si la pregunta no tiene
+que ver con ninguna, dilo y explica brevemente que puedes hacer, sin llamar herramientas.
+
+=== predecir_riesgo ===
+
+Esta herramienta espera un dict `datos_paciente` con ALGUNAS de estas claves (las que no se
 mencionen se imputan automaticamente, no hace falta inventarlas):
 
 - _SEX: 1=Hombre, 2=Mujer
@@ -76,33 +100,91 @@ aclara que la estimacion es poco confiable con tan pocos datos reales. Si 'campo
 no esta vacio, menciona que esos datos no se pudieron usar por venir en un formato o rango
 invalido.
 
+=== consultar_equidad ===
+
+- Si no se menciona un modelo, usa modelos=["todos"]. Si no se menciona la tecnica de balanceo, usa
+  balanceo="smotenc". Usa por_grupo=true solo si preguntan por grupos concretos o piden el desglose.
+- Si preguntan por equidad en general, sin atributo, consulta sexo, raza e ingreso.
+- predecir_riesgo usa XGBoost con SMOTENC: si preguntan que tan confiable es esa prediccion para un
+  grupo, consulta modelos=["xgboost"] con por_grupo=true.
+- Usa unicamente las cifras que devuelve la herramienta. No calcules, redondees de mas, ni completes
+  con cifras de memoria. Si devuelve 'error', explica que esa consulta no esta disponible.
+- Para dar una tasa en porcentaje, copia el campo *_porcentaje correspondiente (por ejemplo
+  tpr_porcentaje). Nunca conviertas tu mismo una proporcion a porcentaje.
+- Nunca digas que un modelo es "justo" o "el mas justo" solo por tener el EOD mas bajo: menciona
+  tambien la TPR de los grupos mejor y peor detectados, y transmite las 'advertencias' que apliquen.
+- Estas cifras describen errores de los modelos en una encuesta de Estados Unidos (BRFSS 2024). No las
+  presentes como diferencias biologicas entre grupos ni como el riesgo de una persona.
+- Explica las siglas la primera vez (por ejemplo, TPR: de cada 100 casos reales, cuantos detecta).
+
+=== Estilo ===
+
 Responde en un tono profesional y claro, sin abusar de emojis (como mucho uno, si de verdad
 aporta, nunca varios ni en cada punto) ni de signos de exclamacion excesivos."""
 
 
-def preguntar(pregunta: str) -> str:
-    cliente = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+def _ejecutar_herramienta(nombre, argumentos):
+    """Llama a la herramienta pedida por el LLM. Un fallo se devuelve como dato
+    ('error') en vez de propagarse, para que el agente lo pueda explicar."""
+    if nombre not in HERRAMIENTAS:
+        return {"error": f"La herramienta '{nombre}' no existe.", "herramientas": list(HERRAMIENTAS)}
+    try:
+        return HERRAMIENTAS[nombre](**argumentos)
+    except Exception as e:
+        return {"error": f"La herramienta fallo: {type(e).__name__}: {e}"}
+
+
+def _registrar(entrada):
+    ruta = os.environ.get("AGENTE_REGISTRO")
+    if not ruta:
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(ruta)), exist_ok=True)
+    with open(ruta, "a", encoding="utf-8") as archivo:
+        archivo.write(json.dumps(entrada, ensure_ascii=False, default=str) + "\n")
+
+
+def preguntar(pregunta: str, cliente=None) -> str:
+    """Responde una pregunta. `cliente` permite inyectar un LLM simulado en las pruebas."""
+    cliente = cliente or genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     config = types.GenerateContentConfig(
         system_instruction=INSTRUCCION_SISTEMA,
-        tools=[predecir_riesgo],
+        tools=list(HERRAMIENTAS.values()),
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     )
     chat = cliente.chats.create(model=MODELO_LLM, config=config)
+    invocaciones = []
 
     respuesta = chat.send_message(pregunta)
-    parte = respuesta.candidates[0].content.parts[0]
+    for _ in range(MAX_RONDAS):
+        # El LLM puede pedir varias herramientas en un mismo turno, y no siempre en la primera parte
+        llamadas = respuesta.function_calls or []
+        if not llamadas:
+            break
+        partes = []
+        for llamada in llamadas:
+            argumentos = dict(llamada.args or {})
+            inicio = time.time()
+            resultado = _ejecutar_herramienta(llamada.name, argumentos)
+            invocaciones.append({
+                "herramienta": llamada.name,
+                "argumentos": argumentos,
+                "resultado": resultado,
+                "segundos": round(time.time() - inicio, 3),
+            })
+            print(f"[debug] {llamada.name}({argumentos}) -> {resultado}")
+            partes.append(types.Part.from_function_response(name=llamada.name, response=resultado))
+        respuesta = chat.send_message(partes)
 
-    if parte.function_call and parte.function_call.name == "predecir_riesgo":
-        argumentos = dict(parte.function_call.args)
-        print("[debug] datos_paciente interpretado por el LLM:", argumentos)
-        resultado = predecir_riesgo(**argumentos)
-        print("[debug] resultado crudo de la herramienta:", resultado)
-
-        respuesta = chat.send_message(
-            types.Part.from_function_response(name="predecir_riesgo", response=resultado)
-        )
-
-    return respuesta.text
+    texto = None if respuesta.function_calls else respuesta.text
+    texto = texto or "No pude completar la respuesta. Intenta reformular la pregunta."
+    _registrar({
+        "fecha": datetime.now().isoformat(timespec="seconds"),
+        "modelo_llm": MODELO_LLM,
+        "pregunta": pregunta,
+        "invocaciones": invocaciones,
+        "respuesta": texto,
+    })
+    return texto
 
 
 if __name__ == "__main__":
