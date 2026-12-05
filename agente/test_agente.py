@@ -103,6 +103,17 @@ def test_acepta_variantes_de_escritura():
     assert len(consultar(modelos=[])["resultados"]) == 4
 
 
+def test_funciona_si_el_llm_omite_argumentos_opcionales():
+    """Si Gemini no manda modelos/balanceo/por_grupo pese a la instruccion del
+    system prompt, la llamada no debe fallar: deben asumirse sus valores por
+    defecto (todos los modelos, smotenc, sin desglose por grupo)."""
+    respuesta = he.consultar_equidad(atributo="raza")
+    assert "error" not in respuesta
+    assert len(respuesta["resultados"]) == 4
+    assert respuesta["balanceo"] == "smotenc"
+    assert all("grupos" not in fila for fila in respuesta["resultados"])
+
+
 def test_archivo_faltante_no_rompe(monkeypatch, tmp_path):
     monkeypatch.setattr(he, "RESULTS_DIR", str(tmp_path))
     respuesta = consultar()
@@ -178,7 +189,7 @@ def test_herramientas_en_turnos_sucesivos(agente):
 
 def test_fallos_se_devuelven_al_llm(agente):
     llm = LLMSimulado([("predecir_riesgo", {"datos_paciente": {"fallar": True}}), ("inventada", {}),
-                       ("consultar_equidad", {"atributo": "raza"})], "listo")
+                       ("consultar_equidad", {"atributo": "religion"})], "listo")
     assert agente.preguntar("x", llm) == "listo"
     assert all("error" in r for _, r in resultados_enviados(llm.enviados[1]))
 
@@ -211,4 +222,4 @@ def test_el_sdk_puede_declarar_las_herramientas(agente):
     esquema = declaracion.model_dump(exclude_none=True)
     parametros = esquema.get("parameters_json_schema") or esquema["parameters"]
     assert set(parametros["properties"]) == {"atributo", "modelos", "balanceo", "por_grupo"}
-    assert set(parametros["required"]) == {"atributo", "modelos", "balanceo", "por_grupo"}
+    assert set(parametros["required"]) == {"atributo"}

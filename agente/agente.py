@@ -100,6 +100,13 @@ aclara que la estimacion es poco confiable con tan pocos datos reales. Si 'campo
 no esta vacio, menciona que esos datos no se pudieron usar por venir en un formato o rango
 invalido.
 
+Si el mensaje indica explicitamente que el riesgo YA fue calculado (te da directamente la
+probabilidad y los factores SHAP, en vez de pedirte que lo estimes a partir de una
+descripcion), NO llames a predecir_riesgo de nuevo: esa herramienta imputa al azar los campos
+faltantes, asi que repetir la llamada da un numero distinto para el mismo caso. Limitate a
+explicar las cifras que ya te dieron, siguiendo las mismas pautas de este apartado, y llama a
+consultar_equidad solo si piden la confiabilidad para el grupo demografico del caso.
+
 === consultar_equidad ===
 
 - Si no se menciona un modelo, usa modelos=["todos"]. Si no se menciona la tecnica de balanceo, usa
@@ -143,15 +150,45 @@ def _registrar(entrada):
         archivo.write(json.dumps(entrada, ensure_ascii=False, default=str) + "\n")
 
 
-def preguntar(pregunta: str, cliente=None) -> str:
-    """Responde una pregunta. `cliente` permite inyectar un LLM simulado en las pruebas."""
-    cliente = cliente or genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+_CLIENTE_CACHE = None
+_API_KEY_CACHE = None
+
+
+def _obtener_cliente():
+    """Mantiene vivo el genai.Client por defecto para que el recolector de basura
+    no cierre su httpx.Client interno al salir de `crear_chat`."""
+    global _CLIENTE_CACHE, _API_KEY_CACHE
+    api_key = os.environ["GEMINI_API_KEY"]
+    if _CLIENTE_CACHE is None or _API_KEY_CACHE != api_key:
+        _CLIENTE_CACHE = genai.Client(api_key=api_key)
+        _API_KEY_CACHE = api_key
+    return _CLIENTE_CACHE
+
+
+def crear_chat(cliente=None):
+    """Abre una sesion de chat nueva, sin preguntas previas. Pasarla luego a
+    `preguntar(..., chat=...)` en cada turno conserva el contexto entre
+    preguntas (una interfaz de varios turnos la guarda, por ejemplo, en
+    session_state de Streamlit)."""
+    cliente = cliente or _obtener_cliente()
     config = types.GenerateContentConfig(
         system_instruction=INSTRUCCION_SISTEMA,
         tools=list(HERRAMIENTAS.values()),
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     )
     chat = cliente.chats.create(model=MODELO_LLM, config=config)
+    try:
+        # Conserva una referencia directa al cliente mientras exista el chat
+        chat._cliente_ref = cliente
+    except Exception:
+        pass
+    return chat
+
+
+def preguntar_con_detalle(pregunta: str, cliente=None, chat=None) -> tuple[str, list[dict]]:
+    """Igual que `preguntar`, pero devuelve `(respuesta, invocaciones)` para que
+    una interfaz grafica pueda mostrar las herramientas usadas y sus resultados."""
+    chat = chat or crear_chat(cliente)
     invocaciones = []
 
     respuesta = chat.send_message(pregunta)
@@ -184,6 +221,15 @@ def preguntar(pregunta: str, cliente=None) -> str:
         "invocaciones": invocaciones,
         "respuesta": texto,
     })
+    return texto, invocaciones
+
+
+def preguntar(pregunta: str, cliente=None, chat=None) -> str:
+    """Responde una pregunta. `cliente` permite inyectar un LLM simulado en las
+    pruebas. `chat` permite continuar una conversacion ya abierta con
+    `crear_chat`; si se omite, se abre y se descarta una sesion nueva por
+    pregunta (sin memoria entre llamadas)."""
+    texto, _ = preguntar_con_detalle(pregunta, cliente=cliente, chat=chat)
     return texto
 
 

@@ -102,7 +102,12 @@ def _detalle_por_grupo(archivo, atributo):
     return sorted(grupos, key=lambda g: g["tpr"], reverse=True)
 
 
-def consultar_equidad(atributo: str, modelos: list[str], balanceo: str, por_grupo: bool) -> dict:
+def consultar_equidad(
+    atributo: str,
+    modelos: list[str] | None = None,
+    balanceo: str = "smotenc",
+    por_grupo: bool = False,
+) -> dict:
     """Consulta las metricas de equidad ya medidas de los modelos del proyecto.
 
     Usar para preguntas sobre que tan justos o parejos son los modelos, cual
@@ -113,10 +118,11 @@ def consultar_equidad(atributo: str, modelos: list[str], balanceo: str, por_grup
         atributo: atributo protegido a comparar: "sexo", "raza" o "ingreso".
         modelos: lista con uno o varios de "regresion_logistica", "svm_lineal",
             "random_forest", "xgboost"; o ["todos"] para comparar los cuatro.
+            Si se omite, se asume ["todos"].
         balanceo: "smotenc" (resultado principal del estudio) o "class_weight"
-            (comparacion exploratoria).
+            (comparacion exploratoria). Si se omite, se asume "smotenc".
         por_grupo: True para incluir las tasas de cada grupo demografico; False
-            para solo el resumen por modelo.
+            (por defecto) para solo el resumen por modelo.
     """
     atributo = _normalizar(atributo)
     if atributo not in GRUPOS:
