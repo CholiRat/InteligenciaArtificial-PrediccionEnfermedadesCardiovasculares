@@ -26,7 +26,7 @@ Adicionalmente, el repositorio incluye un documento formal elaborado en LaTeX qu
 - `scripts/`: scripts de extracción, análisis exploratorio, generación de figuras, y el pipeline de preprocesamiento compartido (`pipeline.py`, `preprocesar_pliegues.py`), y los experimentos complementarios de Random Forest (`experimentos_rf.py`).
 - `notebooks/`: un cuaderno de Jupyter por modelo (`03_xgboost.ipynb`, etc.), donde se entrena y evalúa cada uno bajo el mismo protocolo experimental; más la comparación entre modelos (`05`), la sensibilidad de la imputación de ingreso (`06`) y el análisis de *one-hot* y de la brecha por raza en Random Forest (`07`).
 - `results/`: métricas de cada modelo por pliegue, en `.csv` (`metrics_<modelo>.csv`, `detalle_<modelo>.csv`), y figuras.
-- `agente/`: agente conversacional, sus dos herramientas (`herramienta_prediccion.py`, `herramienta_equidad.py`) y sus pruebas.
+- `agente/`: agente conversacional (`agente.py`), su interfaz de chat (`interfaz.py`), sus dos herramientas (`herramienta_prediccion.py`, `herramienta_equidad.py`) y sus pruebas.
 - `data_procesada/`: caché local de los datos ya preprocesados por pliegue (generada por `preprocesar_pliegues.py`). **No se sube al repositorio** (ver `.gitignore`); cada integrante la genera una vez en su propia máquina.
 - `Documentacion/`: artículo en LaTeX (`main.tex`), referencias y figuras.
 
@@ -63,9 +63,43 @@ python scripts/experimentos_rf.py
 
 Responde preguntas en lenguaje natural con dos herramientas: `predecir_riesgo` (riesgo de un caso con XGBoost y explicación SHAP) y `consultar_equidad` (métricas de equidad de los cuatro modelos, leídas de `results/`).
 
-1. Crear un archivo `.env` en la raíz con `GEMINI_API_KEY=<llave propia>` (no se sube al repositorio).
-2. Generar una vez el modelo que usa la herramienta de predicción: `cd agente && python entrenar_modelo_final.py`.
-3. Correr el agente desde `agente/`: `python agente.py`.
+La interfaz usa Streamlit, que en algunos equipos entra en conflicto de versiones con otras librerías instaladas globalmente (`starlette`/`fastapi`). Por eso se recomienda un entorno virtual propio del proyecto. Parado en la raíz del repositorio:
+
+**1. Crear y activar el entorno virtual, e instalar dependencias** (una sola vez; la activación hay que repetirla cada vez que abras una terminal nueva):
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate   # Git Bash en Windows (ver variantes abajo)
+pip install -r requirements.txt
+```
+
+Variantes de activación según la terminal:
+
+```bash
+.venv\Scripts\activate.bat     # Windows, CMD
+.venv\Scripts\Activate.ps1     # Windows, PowerShell
+source .venv/Scripts/activate  # Windows, Git Bash
+source .venv/bin/activate      # Linux / Mac
+```
+
+Va a ver `(.venv)` al inicio del prompt si quedó activado.
+
+**2. Crear el archivo de la llave** (una sola vez, cada integrante usa la suya, ver [Google AI Studio](https://aistudio.google.com/apikey)): crear un archivo `.env` en la raíz del repositorio con una línea `GEMINI_API_KEY=<llave propia>` (no se sube al repositorio).
+
+**3. Generar el modelo que usa la herramienta de predicción** (una sola vez):
+
+```bash
+cd agente
+python entrenar_modelo_final.py
+```
+
+**4. Correr la interfaz** (con el entorno activado y parado en `agente/`):
+
+```bash
+streamlit run interfaz.py
+```
+
+También se puede usar el agente sin interfaz gráfica, desde `agente/`: `python agente.py`.
 
 ### Pruebas
 
@@ -89,3 +123,5 @@ La búsqueda de literatura, el diseño experimental y la interpretación final d
 ## Declaración de uso de IA — Etapa 3
 
 - **Sebastián Rodríguez (herramienta de equidad y análisis de Random Forest — Claude):** Se usó Claude (Claude Code) como asistente de programación para la herramienta de equidad del agente y sus pruebas, y para los experimentos del notebook 07, además de apoyo en la redacción y en la verificación de las citas del artículo. Los resultados fueron revisados por el autor.
+
+- **Daniel Alemán (herramienta de predicción, interfaz y redacción del artículo — Claude):** Se usó Claude (Claude Code) como asistente de programación para la herramienta de predicción en vivo con SHAP (`herramienta_prediccion.py`, `entrenar_modelo_final.py`) y sus pruebas, y para la interfaz de Streamlit (`interfaz.py`), incluyendo la corrección de inconsistencias encontradas al integrarla (resultados distintos entre la evaluación directa y el asistente conversacional para un mismo caso, barra lateral desactualizada). También se usó para estructurar y redactar las secciones de Experimentos y Resultados, Discusión, Conclusiones, Arquitectura del Agente y el Resumen final, para generar el diagrama de arquitectura del agente, y para la búsqueda y verificación de las fuentes epidemiológicas citadas en la Discusión. Los resultados fueron revisados por el autor.

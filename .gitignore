@@ -7,3 +7,4 @@ data_procesada/
 agente/modelo/
 LINK_GITHUB.txt
 .env
+.venv/
