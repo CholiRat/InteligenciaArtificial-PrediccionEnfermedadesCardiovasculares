@@ -23,9 +23,10 @@ Adicionalmente, el repositorio incluye un documento formal elaborado en LaTeX qu
 ## Estructura del repositorio
 
 - `Dataset/`: dataset limpio (`brfss_2024_cvd_fairness_clean.csv`) y diccionario de datos.
-- `scripts/`: scripts de extracción, análisis exploratorio, generación de figuras, y el pipeline de preprocesamiento compartido (`pipeline.py`, `preprocesar_pliegues.py`).
-- `notebooks/`: un cuaderno de Jupyter por modelo (`03_xgboost.ipynb`, etc.), donde se entrena y evalúa cada uno bajo el mismo protocolo experimental.
-- `results/`: métricas de cada modelo por pliegue, en `.csv` (`metrics_<modelo>.csv`, `detalle_<modelo>.csv`).
+- `scripts/`: scripts de extracción, análisis exploratorio, generación de figuras, y el pipeline de preprocesamiento compartido (`pipeline.py`, `preprocesar_pliegues.py`), y los experimentos complementarios de Random Forest (`experimentos_rf.py`).
+- `notebooks/`: un cuaderno de Jupyter por modelo (`03_xgboost.ipynb`, etc.), donde se entrena y evalúa cada uno bajo el mismo protocolo experimental; más la comparación entre modelos (`05`), la sensibilidad de la imputación de ingreso (`06`) y el análisis de *one-hot* y de la brecha por raza en Random Forest (`07`).
+- `results/`: métricas de cada modelo por pliegue, en `.csv` (`metrics_<modelo>.csv`, `detalle_<modelo>.csv`), y figuras.
+- `agente/`: agente conversacional, sus dos herramientas (`herramienta_prediccion.py`, `herramienta_equidad.py`) y sus pruebas.
 - `data_procesada/`: caché local de los datos ya preprocesados por pliegue (generada por `preprocesar_pliegues.py`). **No se sube al repositorio** (ver `.gitignore`); cada integrante la genera una vez en su propia máquina.
 - `Documentacion/`: artículo en LaTeX (`main.tex`), referencias y figuras.
 
@@ -50,6 +51,31 @@ python scripts/preprocesar_pliegues.py
 
 Esto genera `data_procesada/` con los 5 pliegues ya imputados, normalizados y balanceados (y la partición de ajuste de hiperparámetros). Una vez generado, cada notebook de `notebooks/` solo lee esos archivos — no hace falta volver a correr el script salvo que cambie `scripts/pipeline.py` (en ese caso, hay que regenerar el caché para que quede consistente).
 
+### Experimentos complementarios de Random Forest
+
+`notebooks/07_rf_onehot_y_raza.ipynb` necesita además las predicciones de cinco variantes del modelo (con los mismos pliegues, hiperparámetros y semillas). Tardan varias horas en total; se puede interrumpir y volver a correr, porque los pliegues ya guardados se saltan:
+
+```bash
+python scripts/experimentos_rf.py
+```
+
+## Agente conversacional
+
+Responde preguntas en lenguaje natural con dos herramientas: `predecir_riesgo` (riesgo de un caso con XGBoost y explicación SHAP) y `consultar_equidad` (métricas de equidad de los cuatro modelos, leídas de `results/`).
+
+1. Crear un archivo `.env` en la raíz con `GEMINI_API_KEY=<llave propia>` (no se sube al repositorio).
+2. Generar una vez el modelo que usa la herramienta de predicción: `cd agente && python entrenar_modelo_final.py`.
+3. Correr el agente desde `agente/`: `python agente.py`.
+
+### Pruebas
+
+```bash
+python -m pytest agente/test_agente.py     # herramienta de equidad y orquestación; no necesita llave ni modelo
+cd agente && python prueba_equidad.py      # 8 preguntas con el LLM real; necesita los pasos 1 y 2
+```
+
+`prueba_equidad.py` deja la evidencia en `agente/registros/escenarios_equidad.jsonl`: una línea por pregunta con las herramientas invocadas, sus argumentos, sus resultados y la respuesta. Para registrar otras conversaciones, definir la variable de entorno `AGENTE_REGISTRO` con la ruta del archivo. Está apagado por defecto porque las preguntas pueden contener datos de salud; usarlo solo con casos ficticios.
+
 ## Declaración de uso de IA — Etapa 2
 
 Durante esta etapa se emplearon herramientas de inteligencia artificial como apoyo en tareas puntuales de implementación, redacción técnica y visualización, sin sustituir las decisiones metodológicas, la ejecución experimental ni la verificación de los resultados.
@@ -60,3 +86,6 @@ Durante esta etapa se emplearon herramientas de inteligencia artificial como apo
 
 La búsqueda de literatura, el diseño experimental y la interpretación final de los hallazgos fueron realizados íntegramente por los autores.
 
+## Declaración de uso de IA — Etapa 3
+
+- **Sebastián Rodríguez (herramienta de equidad y análisis de Random Forest — Claude):** Se usó Claude (Claude Code) como asistente de programación para la herramienta de equidad del agente y sus pruebas, y para los experimentos del notebook 07, además de apoyo en la redacción y en la verificación de las citas del artículo. Los resultados fueron revisados por el autor.
