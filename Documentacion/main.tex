@@ -21,7 +21,7 @@
 % (se definen después de \begin{document} porque babel reasigna estos
 %  nombres al seleccionar el idioma, y sobreescribiría un \renewcommand
 %  hecho antes en el preámbulo)
-\renewcommand{\abstractname}{Resumen (Preliminar)}
+\renewcommand{\abstractname}{Resumen}
 \def\IEEEkeywordsname{Palabras Clave}
 \renewcommand{\tablename}{Tabla}
 
@@ -32,19 +32,19 @@
 \IEEEauthorblockA{
 Escuela de Ingeniería en Computación, Instituto Tecnológico de Costa Rica\\
 Cartago, Costa Rica\\
-\footnotesize IC-6200 -- Inteligencia Artificial $\cdot$ Prof. Kenneth Obando Rodríguez $\cdot$ Proyecto: Primera Etapa $\cdot$ II Semestre 2026 $\cdot$ 1 de setiembre del 2026
+\footnotesize IC-6200 -- Inteligencia Artificial $\cdot$ Prof. Kenneth Obando Rodríguez $\cdot$ Proyecto: Tercera Etapa $\cdot$ II Semestre 2026 $\cdot$ 5 de diciembre de 2026
 }
 }
 
 \maketitle
 
 \begin{abstract}
-Este trabajo es un estado del arte sobre el aprendizaje automático clásico, que investiga el problema de la capacidad de discriminación de diferentes modelos tabulares y la amplificación o reducción de sesgos hacia subgrupos por sexo, raza e ingreso monetario. Se trabaja con el dataset de BRFSS 2024 (N = 457,670). Se recopilan varias fuentes, entre ellas artículos, extractos de libros u otros surveys para generar un baseline sobre el que se rige este trabajo. De este se obtiene que las métricas más relevantes para el estudio son Area Under the ROC Curve (AUROC), False Positive Rate (FPR), Equalized Odds Difference (EOD) y calibración por grupo. Para realizar la comparación, se escogieron modelos de Machine Learning comúnmente utilizados en el área, incluyendo Random Forest, XGBoost, Regresión Logística y SVM lineal. La meta es alcanzar o superar un resultado de entre 0.751 y 0.771 AUROC en todos los modelos, reducir la diferencia de Falsos Positivos entre poblaciones, disminuir o igualar el Equalized Odds Difference (EOD) al rango de 0.131 a 0.136, y acercar el valor de calibración por grupo a 1. Para ello, se implementa una metodología que asegura el balance de los datos para la evaluación justa y la prevención de data leakage. Esta consiste en aplicar una limpieza y selección de columnas sobre el dataset, normalizar datos mediante MinMax Scaling, validación estratificada cruzada de cinco pliegues, imputación proporcional y \textit{Synthetic Minority Over-sampling Technique} (SMOTE). En resumen, este survey busca ser un marco comparativo para entender la parcialidad que existe hacia determinados grupos demográficos entre los distintos modelos de Machine Learning.
+Este trabajo compara el desempeño predictivo y la equidad de cuatro modelos tabulares (Regresión Logística, SVM lineal, Random Forest y XGBoost) para la predicción de riesgo cardiovascular sobre BRFSS 2024 (N = 457,670), con un pipeline sin fuga de datos que incluye imputación proporcional, normalización, SMOTENC y validación cruzada de cinco pliegues. Los cuatro modelos superan el baseline de literatura en AUROC (0.7641--0.8071, frente a 0.751--0.771), con XGBoost como el de mejor desempeño general. La hipótesis de que los modelos de ensamble amplificarían más la disparidad que un modelo lineal se refuta con SMOTENC: Random Forest y XGBoost logran menor disparidad de FPR y mejor calibración en los tres atributos protegidos (sexo, raza, ingreso), aunque un EOD más bajo no siempre implica mayor equidad, porque también puede deberse a una menor tasa de detección. El hallazgo principal surge al investigar el origen de la brecha por raza en Random Forest: más de la mitad de ella no refleja diferencias epidemiológicas reales, sino que proviene de SMOTENC, que genera positivos sintéticos casi exclusivamente de raza blanca; al quitar la raza del modelo, el EOD por raza baja 55\% sin perder AUROC. La comparación entre SMOTENC y \textit{class weighting} no arroja una técnica universalmente superior en equidad, aunque \textit{class weighting} mejora el AUROC en los cuatro modelos. Sobre esta base se construyó un agente conversacional que consume los modelos de forma verificable mediante \textit{tool calling} con Gemini: una herramienta de predicción en vivo con explicación SHAP y una herramienta de consulta de las métricas de equidad, ambas integradas a una interfaz web con tres vistas y validadas con pruebas automáticas y escenarios con el modelo de lenguaje real.
 \end{abstract}
 
 \begin{IEEEkeywords}
 
-Predicción de enfermedades cardiovasculares · Sesgos en modelos de machine learning · CVD · AUROC · EOD · FPR · Falsos positivos · Calibración por grupo · Machine Learning · Random Forest · XGBoost · LightGBM · SVM lineal · SMOTE
+Predicción de riesgo cardiovascular, equidad algorítmica, BRFSS 2024, AUROC, EOD, calibración por grupo, Regresión Logística, SVM lineal, Random Forest, XGBoost, SMOTENC, SHAP, agente conversacional, tool calling.
 
 \end{IEEEkeywords}
 
@@ -57,12 +57,12 @@ Como hipótesis de trabajo, se plantea que los modelos con mayor capacidad de di
 
 A partir de esto, el objetivo general del proyecto es comparar el desempeño predictivo y la equidad entre modelos tabulares para la predicción de riesgo cardiovascular sobre BRFSS 2024. Los objetivos específicos son: (1) construir un pipeline de preprocesamiento sin fuga de datos para el dataset, (2) entrenar y comparar cuatro modelos (Regresión Logística, Random Forest, XGBoost y SVM) bajo el mismo protocolo experimental, (3) cuantificar la disparidad de FPR y EOD entre grupos de sexo, raza e ingreso para cada modelo, y (4) contrastar los resultados obtenidos contra el baseline de literatura definido en la Sección~III.
 
-El resto del documento se organiza de la siguiente forma: la Sección~II revisa los trabajos relacionados en tres ejes (equidad algorítmica en salud, técnicas tabulares para riesgo cardiovascular, y estudios previos sobre BRFSS), la Sección~III establece el baseline de literatura, la Sección~IV describe la metodología, la Sección~V presenta el análisis técnico del dataset, la Sección~VI reporta los experimentos y resultados, la Sección~VII discute esos resultados, la Sección~VIII presenta las conclusiones, la Sección~IX aborda las consideraciones éticas del modelo, la Sección~X describe la arquitectura del agente conversacional, y las Secciones~XI y XII cierran con las consideraciones éticas de su despliegue y la declaración de uso de IA.
+El resto del documento se organiza de la siguiente forma: la Sección~II revisa los trabajos relacionados en tres ejes (equidad algorítmica en salud, técnicas tabulares para riesgo cardiovascular, y estudios previos sobre BRFSS), la Sección~III establece el baseline de literatura, la Sección~IV describe la metodología, la Sección~V presenta el análisis técnico del dataset, la Sección~VI reporta los experimentos y resultados, la Sección~VII discute esos resultados, la Sección~\ref{sec:agente} describe la arquitectura del agente conversacional, la Sección~\ref{sec:etica_modelo} aborda las consideraciones éticas del modelo, la Sección~\ref{sec:etica_agente} analiza las consideraciones éticas del despliegue del agente, la Sección~\ref{sec:conclusiones} presenta las conclusiones, y la Sección~XII cierra con la declaración de uso de IA.
 
 
 \section{Trabajos Relacionados}
 
-\subsection{Eje A (El Problema)}
+\subsection{Eje A: El Problema}
 
 \subsubsection{Evolución del problema y factores de riesgo}
 
@@ -70,7 +70,7 @@ El uso de inteligencia artificial (IA) en el ámbito médico ha crecido de forma
 
 \subsubsection{Fuentes documentadas de sesgo algorítmico en salud}
 
-La evidencia empírica reciente confirma que el sesgo algorítmico en salud es un patrón medible en al menos tres frentes distintos. Obra et al. \cite{obra2025potential} revisaron 690 instrumentos de decisión clínica y encontraron una sobrerrepresentación sistemática de participantes e investigadores blancos y varones en su desarrollo. Abulibdeh et al. \cite{abulibdeh2026integration} muestran que, al clasificar raza a partir de texto clínico, los modelos basados en transformadores presentan tasas de verdaderos positivos cercanas a cero para grupos minoritarios, mientras que una arquitectura alineada con la estructura de la nota clínica reduce sustancialmente esa disparidad, evidenciando que el sesgo también depende de decisiones arquitectónicas y no solo de los datos. No todos los hallazgos son negativos: Hourmozdi et al. \cite{hourmozdi2025evaluating} evaluaron cuatro algoritmos para detección de amiloidosis cardíaca y el de mejor desempeño cumplió el criterio de igualdad de oportunidades entre pacientes de raza negra, sugiriendo que el sesgo no es inevitable cuando se audita explícitamente.
+La evidencia empírica reciente confirma que el sesgo algorítmico en salud es un patrón medible en al menos tres frentes distintos. Obra et al. \cite{obra2025potential} revisaron 690 instrumentos de decisión clínica y encontraron una sobrerrepresentación sistemática de participantes e investigadores blancos y varones en su desarrollo. Abulibdeh et al. \cite{abulibdeh2026integration} muestran que, al clasificar raza a partir de texto clínico, los modelos basados en transformadores presentan tasas de verdaderos positivos cercanas a cero para grupos minoritarios, mientras que una arquitectura alineada con la estructura de la nota clínica reduce sustancialmente esa disparidad, evidenciando que el sesgo también depende de decisiones arquitectónicas y no solo de los datos. No todos los hallazgos son negativos: Hourmozdi et al. \cite{hourmozdi2025evaluating} evaluaron cuatro algoritmos para detección de amiloidosis cardíaca y el de mejor desempeño cumplió el criterio de igualdad de oportunidades entre pacientes de raza negra, sugiriendo que el sesgo no es inevitable cuando se audita explícitamente. La Figura~\ref{fig:fuentes_sesgo} sintetiza estas fuentes de sesgo según la etapa del ciclo de vida del modelo.
 
 \begin{figure}[h]
     \centering
@@ -102,33 +102,37 @@ A pesar de su superioridad predictiva, la literatura advierte sobre límites mat
 
 Finalmente, un límite documentado en las arquitecturas tabulares contemporáneas es la incompatibilidad matemática entre la optimización de equidad grupal y la utilidad clínica \cite{foryciarz2022evaluating}. Intentar mitigar las disparidades de los modelos de ensamblaje alterando su función de pérdida para forzar métricas como los Odds Igualados provoca una descalibración patológica de las probabilidades predichas \cite{foryciarz2022evaluating}. Dado que las guías cardiológicas prescriben tratamientos basados en umbrales de riesgo absoluto estrictos, la literatura concluye que modificar paramétricamente estos algoritmos tabulares durante su entrenamiento deteriora la precisión global (fenómeno de ``nivelación hacia abajo'') y resulta incompatible con la seguridad clínica del paciente \cite{pfohl2021empirical, foryciarz2022evaluating}.
 
-\subsection{Eje C (El Dataset)}
+\subsection{Eje C: El Dataset}
 
 El dataset empleado es el BRFSS (Behavioral Risk Factor Surveillance System) 2024, con 457,670 filas y 301 columnas. Los datos provienen de una encuesta anual de salud pública en Estados Unidos realizada por el CDC (Centers for Disease Control and Prevention). 
 
-Se revisaron cinco artículos relevantes para el dataset utilizado, de ellos tres usan el mismo dataset de BRFSS \cite{imani2026predicting}, \cite{islam2026leakage}, \cite{farquhar2026persistent} únicamente variando el año (2022, 2024 y 2024 respectivamente). Los demás tratan los datasets \textit{Cardiovascular Disease dataset de Kaggle} \cite{dritsas2023efficient}, y los registros clínicos electrónicos del Vanderbilt University Medical Center ($N=109\,490$) \cite{li2023evaluating}.
+Se revisaron cinco artículos relevantes para el dataset utilizado; de ellos, tres usan el mismo dataset de BRFSS \cite{imani2026predicting, islam2026leakage, farquhar2026persistent} únicamente variando el año (2022, 2024 y 2024, respectivamente). Los demás tratan el \textit{Cardiovascular Disease dataset de Kaggle} \cite{dritsas2023efficient} y los registros clínicos electrónicos del Vanderbilt University Medical Center ($N=109,490$) \cite{li2023evaluating}.
 
-Los artículos que comparten el mismo dataset de esta investigación no son directamente comparables, tienen diferencias importantes. Para empezar, el BRFSS 2022 \cite{imani2026predicting}, varía en el número de registros, con solo 221,643 participantes. En cuanto al paper de investigación \cite{farquhar2026persistent}, su foco es la detección del VIH. A pesar de esto, se agrega porque aborda temas de salud pública sobre la misma población y lleva a conclusiones sobre la discriminación de los modelos de \textit{Machine Learning}. Por último, ninguno de los artículos coincide con el número de columnas previsto para esta investigación, ya que omiten o no mencionan el uso de preprocesamiento para la limpieza de valores innecesarios.
+Los artículos que comparten el mismo dataset de esta investigación no son directamente comparables, pues presentan diferencias importantes. En primer lugar, el BRFSS 2022 \cite{imani2026predicting} varía en el número de registros, con solo 221,643 participantes. En cuanto al estudio de Farquhar \cite{farquhar2026persistent}, su foco es la detección del VIH; a pesar de esto, se incluye porque aborda temas de salud pública sobre la misma población y extrae conclusiones sobre la discriminación de los modelos de \textit{Machine Learning}. Por último, ninguno de los artículos coincide con el número de columnas utilizado en esta investigación, ya que omiten o no mencionan el uso de preprocesamiento para la limpieza de valores innecesarios.
 
-Las publicaciones que difieren en datos tienen una clara limitación sobre la precisión de los valores obtenidos. El dataset de Kaggle \cite{dritsas2023efficient} incluye el sexo, pero no la raza ni el ingreso, por lo que no permite calcular disparidades sobre esos dos atributos, aunque comparte columnas con el dataset seleccionado. Por el contrario, el conjunto de registros clínicos usado por \cite{li2023evaluating} resulta pertinente por la inclusión de métricas de EOD (\textit{Equal Opportunity Difference}), además de que trata con la predicción de riesgo cardiovascular.
+Las publicaciones que difieren en datos tienen una clara limitación sobre la precisión de los valores obtenidos. El dataset de Kaggle \cite{dritsas2023efficient} incluye el sexo, pero no la raza ni el ingreso, por lo que no permite calcular disparidades sobre esos dos atributos, aunque comparte columnas con el dataset seleccionado. Por el contrario, el conjunto de registros clínicos usado por Li et al. \cite{li2023evaluating} resulta pertinente por la inclusión de métricas de EOD (\textit{Equal Opportunity Difference}), además de que aborda la predicción de riesgo cardiovascular.
 
-Al revisar los resultados de estas investigaciones, se puede extraer los mejores resultados encontrados. El paper \cite{imani2026predicting} obtiene su AUC más alto al manejar técnicas SMOTE. XGBoost consigue 0.94 AUC, seguido de Random Forest con 0.87 de AUC. Además, encuentra que las características a las que se dieron más importancia fueron: Sexo masculino, edad superior a los 65 años, diagnóstico de diabetes, enfermedades renales, situación laboral y aislamiento social. Después, se tiene que \cite{islam2026leakage} alcanza el mejor rendimiento usando LightGBM con 0.8541 AUC. A su vez, obtuvo un FPR de 0.0108, sin embargo, al utilizar datos no balanceados, el modelo detecta una gran cantidad de \textit{False Negatives}. \cite{dritsas2023efficient} se centra en los beneficios de aplicar SMOTE para el balanceo de datos. Al utilizarlo, el resultado más alto que presenta el estudio es 0.982 AUC con Stacking Ensemble, con una exactitud de 87.8\%; Random Forest alcanza 0.977 AUC y 86.6\% de exactitud. Sin SMOTE, los mismos modelos obtienen 0.786 y 0.749 AUC, respectivamente.
+Al revisar los resultados de estas investigaciones, se pueden extraer los mejores resultados encontrados. Imani et al. \cite{imani2026predicting} obtienen su AUC más alto al aplicar técnicas SMOTE: XGBoost consigue 0.94 de AUC, seguido de Random Forest con 0.87. Además, encuentran que las características a las que se otorgó mayor importancia fueron sexo masculino, edad superior a los 65 años, diagnóstico de diabetes, enfermedades renales, situación laboral y aislamiento social. Por su parte, Islam et al. \cite{islam2026leakage} alcanzan 0.8541 de AUC y un FPR de 0.0108 con LightGBM, pero al operar sobre datos no balanceados ese modelo produce una gran cantidad de \textit{False Negatives}, frente a lo cual los autores proponen una arquitectura \textit{Dual-branch FT-Transformer} que reduce los falsos negativos en más de un 50\%. Dritsas y Trigka \cite{dritsas2023efficient} se centran en los beneficios de aplicar SMOTE para el balanceo de datos; al utilizarlo, el resultado más alto que presenta el estudio es 0.982 de AUC con Stacking Ensemble, con una exactitud de 87.8\%, mientras que Random Forest alcanza 0.977 de AUC y 86.6\% de exactitud (sin SMOTE, los mismos modelos obtienen 0.786 y 0.749 de AUC, respectivamente).
 
-Otras conclusiones pertinentes son las vinculadas a la equidad del modelo. La investigación \cite{farquhar2026persistent} encuentra un rango DPD de 0.519--0.634 y EOD de 0.565--0.669 entre los cuatro modelos base probados. Al excluir la raza de las variables de entrada, la disparidad baja (DPD de 0.154--0.169) pero no desaparece, porque otras variables actúan como \textit{proxies} de ella. También muestra que, al aplicar métodos \textit{fairness-aware}, el DPD puede reducirse hasta 0.029--0.054. Mientras tanto, el estudio de \cite{li2023evaluating} expone una diferencia de igualdad de oportunidades (EOD) de $-$0.001 a 0.018 al comparar grupos raciales y de 0.131 a 0.136 entre género masculino y femenino.
+Otras conclusiones pertinentes son las vinculadas a la equidad del modelo. Farquhar \cite{farquhar2026persistent} encuentra un rango DPD de 0.519--0.634 y EOD de 0.565--0.669 entre los cuatro modelos base probados. Al excluir la raza de las variables de entrada, la disparidad baja (DPD de 0.154--0.169) pero no desaparece, porque otras variables actúan como \textit{proxies} de ella. También muestra que, al aplicar métodos \textit{fairness-aware}, el DPD puede reducirse hasta 0.029--0.054. Mientras tanto, el estudio de Li et al. \cite{li2023evaluating} expone una diferencia de igualdad de oportunidades (EOD) de $-$0.001 a 0.018 al comparar grupos raciales y de 0.131 a 0.136 entre sexo masculino y femenino.
 
-De lo anterior, se extrae que Stacking Ensemble fue el modelo más preciso con 0.982 AUC. Random Forest ha sido el más consistente entre las distintas literaturas, posicionándose en segundo lugar en varios artículos. \cite{li2023evaluating} tiene un EOD cercano a cero ($-$0.001 a 0.018) cuando se trata con grupos raciales, sin embargo, solo compara población blanca y negra. En cuanto a EOD entre sexo masculino y femenino, 0.131 a 0.136 es el número más bajo que se logró conseguir. 
+De lo anterior, se extrae que Stacking Ensemble fue el modelo más preciso con 0.982 de AUC. Random Forest ha sido el más consistente entre los distintos estudios revisados, posicionándose en segundo lugar en varios artículos. Li et al. \cite{li2023evaluating} reportan un EOD cercano a cero ($-$0.001 a 0.018) entre grupos raciales, aunque solo comparan población blanca y negra. En cuanto al EOD entre sexo masculino y femenino, el rango de 0.131 a 0.136 es el valor más bajo reportado en la literatura revisada.
 
-Las principales debilidades del dataset BRFSS 2024 es el desbalance de grupos demográficos, y la baja representación de determinadas poblaciones debido a la naturaleza del dataset como encuesta telefónica. A su vez, hay una gran cantidad de datos faltantes o inconsistentes producto del autorreporte de los entrevistados.
+Las principales debilidades del dataset BRFSS 2024 son el desbalance de grupos demográficos y la baja representación de determinadas poblaciones debido a la naturaleza del dataset como encuesta telefónica. A su vez, existe una gran cantidad de datos faltantes o inconsistentes producto del autorreporte de los entrevistados.
 
 \subsection{Tabla Comparativa}
 
-\begin{table*}[t]
+La Tabla~\ref{tab:comparativa} resume los artículos revisados en los tres ejes anteriores, detallando sus técnicas, conjuntos de datos, métricas principales, mejores resultados y limitaciones.
+
+\begin{table*}[p]
 \centering
+\singlespacing
 \caption{Comparativa de artículos relacionados}
 \label{tab:comparativa}
 \scriptsize
-\renewcommand{\arraystretch}{0.92}
-\begin{tabular}{@{}p{1.5cm}p{0.5cm}p{2.8cm}p{2.4cm}p{2.0cm}p{2.3cm}p{3.0cm}@{}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}p{1.8cm}p{0.55cm}p{3.0cm}p{2.65cm}p{2.1cm}p{2.8cm}p{3.3cm}@{}}
 \toprule
 \textbf{Ref.} & \textbf{Año} & \textbf{Técnica} & \textbf{Dataset / Cohorte} & \textbf{Métrica Principal} & \textbf{Mejor Resultado} & \textbf{Limitación} \\
 \midrule
@@ -139,41 +143,39 @@ Hourmozdi et al. \cite{hourmozdi2025evaluating} & 2025 & 4 modelos predictivos (
 Agarwal et al. \cite{agarwal2023addressing} & 2023 & Marco técnico de mitigación de sesgo en 4 etapas & Caso: proxy de costo de atención & N/A & Marco para anticipar sesgo antes del despliegue clínico & Basado en casos documentados, sin validación cuantitativa propia \\
 Huang et al. \cite{huang2022evaluation} & 2022 & Revisión sistemática (\textit{scoping review}) & 12 estudios de sesgo racial en ML clínico & \% de estudios con mitigación evaluada & 67\% confirmó sesgo; solo 17\% evaluó mitigación con modelo base & Escasa disponibilidad de datos y reporte deficiente \\
 Adouani et al. \cite{adouani2026rethinking} & 2026 & Survey & Aprendizaje no supervisado en salud & N/A (sin métricas consensuadas) & Identifica ausencia de definiciones y métricas de equidad consensuadas & Área emergente sin marco de evaluación estandarizado \\
-Li et al. \cite{li2023evaluating} & 2023 & RF, XGBoost, LR, PCE & VUMC EHR ($N=109\,490$) & AUC, EOD, DI & RF AUC: 0.771 (PCE: 0.730) & Mitigación estándar degrada precisión general. \\
-Davoudi et al. \cite{davoudi2024fairness} & 2024 & LightGBM, XGBoost, AutoGluon & VNS Health ($N=12\,189$) & AUC, Equal Opportunity & Ensamble AUC: 0.89 & Disparidad severa en subgrupos interseccionales. \\
+Li et al. \cite{li2023evaluating} & 2023 & RF, XGBoost, LR, PCE & VUMC EHR ($N=109,490$) & AUC, EOD, DI & RF AUC: 0.771 (PCE: 0.730) & Mitigación estándar degrada precisión general. \\
+Davoudi et al. \cite{davoudi2024fairness} & 2024 & LightGBM, XGBoost, AutoGluon & VNS Health ($N=12,189$) & AUC, Equal Opportunity & Ensamble AUC: 0.89 & Disparidad severa en subgrupos interseccionales. \\
 Foryciarz et al. \cite{foryciarz2022evaluating} & 2022 & PCE (LR), modelos restringidos & ARIC y cohortes agrupadas & Calibración (7.5\%), FPR, FNR & Unconstrained AUC: $\sim$0.76 & Forzar Equalized Odds destruye la calibración clínica. \\
-Cho et al. \cite{cho2021preexisting} & 2021 & LR, RF, AdaBoost, NN & Cohorte Corea ($N=222\,998$) & C-Statistic (AUROC) & Modelos tabulares AUC: 0.751 & Cohorte homogénea sin validación externa diversa. \\
+Cho et al. \cite{cho2021preexisting} & 2021 & LR, RF, AdaBoost, NN & Cohorte Corea ($N=222,998$) & C-Statistic (AUROC) & Modelos tabulares AUC: 0.751 & Cohorte homogénea sin validación externa diversa. \\
 Pfohl et al. \cite{pfohl2021empirical} & 2021 & LR, Árboles de Decisión & Múltiples EHR observacionales & AUROC disp., Calibración, MAE & Modelos sin restricciones óptimos & Leveling down: paridad degrada precisión global. \\
 Pfohl et al. \cite{pfohl2022comparison} & 2022 & ERM, DRO, Submuestreo & 3 bases de datos EHR independientes & Worst-case AUROC, AUPRC & ERM baseline AUC $>$ 0.82 & Ruido en etiquetas y bajo tamaño muestral efectivo. \\
-Lee et al. \cite{lee2025evaluating} & 2025 & RF, XGBoost, LightGBM, LR & Cohorte LASI ($N>55\,000$) & AUROC, Precisión, EOD & LightGBM / GBT AUC: 0.80 & Brechas persistentes en castas y bajo nivel socioeconómico. \\
-Imani et al. \cite{imani2026predicting} & 2026 & XGBoost, RF, Logistic Regression, Naive Bayes & BRFSS 2022 (N = 221,643) & Accuracy, AUROC, F1-Score, Sensitivity & XGBoost: 0.94\% AUROC & Disparidad significativa según grupo sociodemográfico. \\
-Islam et al. \cite{islam2026leakage} & 2026 & Dual-branch FT-Transformer architecture & BRFSS 2024 (N>450,000) & F1-Score, Sensitivity, FNR & Disminución del 50\% en FNR &  Falta de validación en datasets clínicos externos. \\
-Farquhar \cite{farquhar2026persistent} & 2026 & Logistic Regression, RF, Gradient Boost, XGBoost & BRFSS 2024 (N = 386,775) & DPD, EOD & DPD de 0.519--0.634 y EOD de 0.565--0.669 en los modelos base; DPD de 0.029--0.054 con mitigación. & Subrepresentación de poblaciones sin acceso estable a teléfono en el dataset. \\
-Dritsas \& Trigka \cite{dritsas2023efficient} & 2023 & SVM, Gradient Boosting, RF, NB, Logistic Regression, Stacking ensemble. & Cardiovascular Disease Dataset en Kaggle & Accuracy, Sensitivity, Precision, AUC & Stacking ensemble AUC: 98.2\% Accuracy: 87.8\% con SMOTE & Falta de características adicionales relevantes \\
+Lee et al. \cite{lee2025evaluating} & 2025 & RF, XGBoost, LightGBM, LR & Cohorte LASI ($N>55,000$) & AUROC, Precisión, EOD & LightGBM / GBT AUC: 0.80 & Brechas persistentes en castas y bajo nivel socioeconómico. \\
+Imani et al. \cite{imani2026predicting} & 2026 & XGBoost, RF, Logistic Regression, Naive Bayes & BRFSS 2022 ($N=221,643$) & Accuracy, AUROC, F1-Score, Sensitivity & XGBoost: 0.94 AUROC & Disparidad significativa según grupo sociodemográfico. \\
+Islam et al. \cite{islam2026leakage} & 2026 & Dual-branch FT-Transformer architecture & BRFSS 2024 ($N>450,000$) & F1-Score, Sensitivity, FNR & Reducción $>$50\% en FNR frente a LightGBM (0.8541 AUC) & Falta de validación en datasets clínicos externos. \\
+Farquhar \cite{farquhar2026persistent} & 2026 & Logistic Regression, RF, Gradient Boost, XGBoost & BRFSS 2024 ($N=386,775$) & DPD, EOD & DPD de 0.519--0.634 y EOD de 0.565--0.669 en los modelos base; DPD de 0.029--0.054 con mitigación. & Subrepresentación de poblaciones sin acceso estable a teléfono en el dataset. \\
+Dritsas \& Trigka \cite{dritsas2023efficient} & 2023 & SVM, Gradient Boosting, RF, NB, Logistic Regression, Stacking ensemble. & Cardiovascular Disease Dataset en Kaggle & Accuracy, Sensitivity, Precision, AUC & Stacking ensemble AUC: 0.982, Accuracy: 87.8\% con SMOTE & Falta de características adicionales relevantes \\
 Sathyaseelan \& Sarathambekai \cite{sathyaseelan2025comparative} & 2025 & Logistic Regression, Naïve Bayes, RF, KNN, Árboles de Decisión, SVM, XGBoost, LightGBM & Cardiovascular Disease Dataset en Kaggle & Accuracy & LightGBM: 96.72\% Accuracy & Tamaño de dataset relativamente pequeño. \\
-Sheetal et al. \cite{sheetal2026evaluating} & 2025 & SVC, Árboles de Decisión, RF, KNN, Neural Network & Framingham Heart Study dataset & Accuracy, Precision, Sensitivity, F1-Score & RF: 91\% Accuracy & Mal rendimiento en la predicción de clases minoritarias por el desbalance de datos. \\
+Sheetal et al. \cite{sheetal2026evaluating} & 2026 & SVC, Árboles de Decisión, RF, KNN, Neural Network & Framingham Heart Study dataset & Accuracy, Precision, Sensitivity, F1-Score & RF: 91\% Accuracy & Mal rendimiento en la predicción de clases minoritarias por el desbalance de datos. \\
 Wang et al. \cite{wang2025machine} & 2025 & Survey & Survey & AUC & Neural Network: 0.87 AUC & Falta de pruebas en entornos externos y clínicos en los modelos actuales. \\
-Liu et al. \cite{liu2025machine} & 2025 & Survey & NHIS-HEALS & AUC & RF: 0.865 (95\% CI: 0.812–0.917) AUC & Dificultad de comparación directa entre todos los estudios por conjuntos de variables, hiperparámetros y software distinto. \\
-Rawash et al. \cite{rawash2026study} & 2026 & RF, XGBoost, KNN, GaussianNB & Framingham Heart Disease, Indicators of Heart Disease Dataset, Cleveland Heart Disease & Accuracy, Sensitivity, Precision, AUC, F1-Score, Specificity & XGBoost: 97.39\% AUC & Falta de explicabilidad sobre las decisiones que toma el modelo. \\
+Liu et al. \cite{liu2025machine} & 2025 & Survey & NHIS-HEALS & AUC & RF: 0.865 (95\% CI: 0.812--0.917) AUC & Dificultad de comparación directa entre todos los estudios por conjuntos de variables, hiperparámetros y software distinto. \\
+Rawash et al. \cite{rawash2026study} & 2026 & RF, XGBoost, KNN, GaussianNB & Framingham Heart Disease, Indicators of Heart Disease Dataset, Cleveland Heart Disease & Accuracy, Sensitivity, Precision, AUC, F1-Score, Specificity & XGBoost: 0.9739 AUC & Falta de explicabilidad sobre las decisiones que toma el modelo. \\
 
 \bottomrule
 \end{tabular}
 
 \end{table*}
 
-\FloatBarrier
-
 \subsection{Brechas de Literatura}
 
 De la revisión anterior se identifican cinco carencias concretas en la literatura, de las cuales este proyecto aborda directamente cuatro y reconoce una fuera de su alcance.
 
-\textbf{1. La evaluación sistemática de equidad sigue siendo la excepción.} Como se señaló en la Sección~II-A, la mayoría de los trabajos que documentan sesgo algorítmico en salud lo hacen mediante revisiones cualitativas o marcos conceptuales (\cite{zhang2023ethics}, \cite{obra2025potential}, \cite{agarwal2023addressing}, \cite{huang2022evaluation}), sin acompañarlos de métricas de equidad cuantitativas sobre un dataset propio. Este proyecto lo aborda directamente: mide FPR, EOD y calibración de forma explícita y reproducible sobre BRFSS 2024.
+\textbf{1. La evaluación sistemática de equidad sigue siendo la excepción.} Como se señaló en la Sección~II-A, la mayoría de los trabajos que documentan sesgo algorítmico en salud lo hacen mediante revisiones cualitativas o marcos conceptuales \cite{zhang2023ethics, obra2025potential, agarwal2023addressing, huang2022evaluation}, sin acompañarlos de métricas de equidad cuantitativas sobre un dataset propio. Este proyecto lo aborda directamente: mide FPR, EOD y calibración de forma explícita y reproducible sobre BRFSS 2024.
 
 \textbf{2. Los estudios de equidad rara vez cubren más de un atributo protegido a la vez.} La mayoría de los trabajos revisados evalúa disparidad por raza o por sexo, pero no ambos junto con una tercera dimensión socioeconómica. El propio análisis exploratorio de este proyecto (Sección~V-A) encontró que el gradiente de riesgo por nivel de ingreso (19.87\% a 5.51\%) es más pronunciado que las brechas de sexo o raza, algo que ningún estudio revisado reporta para este tipo de problema. Este proyecto lo aborda directamente, incluyendo \texttt{\_INCOMG1} como atributo protegido adicional.
 
 \textbf{3. Casi no hay literatura de equidad sobre datos de encuesta autorreportada como BRFSS.} De los cinco artículos revisados sobre el mismo dataset o datasets análogos (Sección~II-C), solo tres usan BRFSS, y ninguno combina un modelo lineal interpretable (Regresión Logística o SVM lineal) con ensambles de árboles bajo un mismo protocolo de equidad. Este proyecto lo aborda directamente al comparar los cuatro modelos definidos en la Sección~IV-E sobre el mismo pipeline.
 
-\textbf{4. La paradoja entre equidad y calibración no se ha probado con alternativas más simples.} Foryciarz et al. \cite{foryciarz2022evaluating} y Pfohl et al. \cite{pfohl2021empirical} muestran que forzar paridad de \textit{Equalized Odds} durante el entrenamiento degrada la calibración clínica (fenómeno de ``nivelación hacia abajo''), pero no evalúan si técnicas más simples de balanceo, como \textit{class weighting} (Sección~IV-D), logran una mejora de equidad sin ese costo. Este proyecto lo aborda de forma parcial: compara el desempeño y la equidad de los cuatro modelos entrenados con SMOTENC, pero implementar y comparar técnicas de mitigación restringida (como Equalized Odds forzado durante el entrenamiento) queda fuera del alcance de esta etapa.
+\textbf{4. La paradoja entre equidad y calibración no se ha probado con alternativas más simples.} Foryciarz et al. \cite{foryciarz2022evaluating} y Pfohl et al. \cite{pfohl2021empirical} muestran que forzar paridad de \textit{Equalized Odds} durante el entrenamiento degrada la calibración clínica (fenómeno de ``nivelación hacia abajo''), pero no evalúan si técnicas más simples de balanceo, como \textit{class weighting} (Sección~IV-D), logran una mejora de equidad sin ese costo. Este proyecto lo aborda de forma parcial: compara SMOTENC frente a \textit{class weighting} en los cuatro modelos (Sección~VI-E) y analiza variantes sin balanceo y sin atributo racial en Random Forest (Sección~\ref{subsec:origen_raza}), aunque implementar técnicas de mitigación restringida durante el entrenamiento (como \textit{Equalized Odds} forzado) queda fuera del alcance de este trabajo.
 
 \textbf{5. Los datasets más usados en la literatura de CVD carecen de suficientes variables demográficas.} El dataset de Kaggle usado por Dritsas y Trigka \cite{dritsas2023efficient} y por Sathyaseelan y Sarathambekai \cite{sathyaseelan2025comparative} alcanza resultados altos de AUC (hasta 0.982), pero incluye únicamente el sexo: no contiene raza ni ingreso, por lo que no permite evaluar equidad sobre esos atributos. Esta limitación no es algo que este proyecto pueda corregir sobre esos datasets ajenos, pero explica por qué se optó por BRFSS a pesar de ser un dataset menos explorado en la literatura de \textit{Machine Learning} clásico: es, de los revisados, el único con la cobertura demográfica necesaria para responder la pregunta de investigación de este trabajo.
 
@@ -181,7 +183,7 @@ De la revisión anterior se identifican cinco carencias concretas en la literatu
 
 Con base en la revisión de literatura sobre modelos tabulares aplicados a datos cardiovasculares, se establece como meta principal alcanzar o superar un área bajo la curva ROC (\textbf{AUROC}) entre \textbf{0.751 y 0.771} \cite{li2023evaluating, cho2021preexisting}. Este rango corresponde a los resultados reportados por Cho et al. (2021) y Li et al. (2023) al evaluar ensamblajes como Random Forest y Gradient Boosting sobre registros clínicos.
 
-De forma complementaria, como línea base de la evaluación de imparcialidad de los algoritmos, se busca reducir la disparidad en la tasa de falsos positivos y disminuir o igualar la Diferencia de Odds Igualadas (\textit{Equalized Odds Difference}, EOD) al rango de 0.131 a 0.136 entre hombres y mujeres. Esta meta toma como referencia a Li et al. (2023) \cite{li2023evaluating}, quienes reportan ese rango de EOD por sexo entre los modelos de aprendizaje automático que evaluaron. Li et al. usan la sigla EOD para \textit{Equal Opportunity Difference}, es decir, la diferencia de TPR entre grupos, que es la misma cantidad que se mide aquí (Sección~\ref{subsec:metricas}).
+De forma complementaria, como línea base de la evaluación de imparcialidad de los algoritmos, se busca reducir la disparidad en la tasa de falsos positivos y disminuir o igualar la Diferencia de Igualdad de Oportunidades (\textit{Equal Opportunity Difference}, EOD) al rango de 0.131 a 0.136 entre hombres y mujeres. Esta meta toma como referencia a Li et al. (2023) \cite{li2023evaluating}, quienes reportan ese rango de EOD por sexo (medido como diferencia de TPR entre grupos, la misma definición adoptada en la Sección~\ref{subsec:metricas}) entre los modelos de aprendizaje automático que evaluaron.
 
 Es importante señalar que esta comparación no es perfecta. Li et al. y Cho et al. usan registros clínicos electrónicos (EHR) de hospitales, mientras que este proyecto usa BRFSS, una encuesta telefónica autorreportada. Esto implica diferentes fuentes de error (recuerdo del paciente en vez de diagnóstico clínico) y poblaciones distintas (EE. UU. institucional vs. cohorte coreana). Por lo tanto, el rango de AUROC se toma como una referencia razonable del estado del arte y no como un objetivo exacto bajo el mismo protocolo.
 
@@ -189,9 +191,9 @@ Es importante señalar que esta comparación no es perfecta. Li et al. y Cho et 
 
 \subsection{Definición del Problema}
 
-Este proyecto se plantea como un problema de clasificación binaria supervisada para encontrar sesgos según grupos demográficos. La variable objetivo, a la que llamamos riesgo cardiovascular, toma el valor de 1 si la persona encuestada reporta haber tenido un infarto, una enfermedad coronaria o un accidente cerebrovascular, y el valor de 0 si no reporta ninguno de los tres. Esta variable se construye a partir de las columnas CVDINFR4, CVDCRHD4 y CVDSTRK3 del dataset BRFSS.
+Este proyecto se plantea como un problema de clasificación binaria supervisada para encontrar sesgos según grupos demográficos. La variable objetivo, denominada riesgo cardiovascular, toma el valor de 1 si la persona encuestada reporta haber tenido un infarto, una enfermedad coronaria o un accidente cerebrovascular, y el valor de 0 si no reporta ninguno de los tres. Esta variable se construye a partir de las columnas CVDINFR4, CVDCRHD4 y CVDSTRK3 del dataset BRFSS.
 
-Como variables de entrada se usan datos demográficos (edad, sexo, raza), datos antropométricos (índice de masa corporal, peso, altura), hábitos de vida (fumado, actividad física, consumo de alcohol) y otras condiciones de salud relacionadas (diabetes, salud general percibida). El sexo, la raza y el ingreso se usan además como atributos protegidos: aparte de ser posibles variables de entrada, sirven para comparar si el modelo se equivoca más con unos grupos que con otros.
+Como variables de entrada se usan datos demográficos (edad, sexo, raza), datos antropométricos (índice de masa corporal, peso, altura), hábitos de vida (tabaquismo, actividad física, consumo de alcohol) y otras condiciones de salud relacionadas (diabetes, salud general percibida). El sexo, la raza y el ingreso se usan además como atributos protegidos: aparte de ser posibles variables de entrada, sirven para comparar si el modelo se equivoca más con unos grupos que con otros.
 
 En resumen, el modelo debe predecir si una persona tiene riesgo cardiovascular a partir de estas variables, y al mismo tiempo se debe revisar si la tasa de error se mantiene parecida entre los grupos demográficos mencionados.
 
@@ -199,27 +201,26 @@ En resumen, el modelo debe predecir si una persona tiene riesgo cardiovascular a
 
 Para esta investigación, se utiliza el dataset \textit{Behavioral Risk Factor Surveillance System} (BRFSS) de 2024. Este obtiene sus datos de una encuesta anual de salud pública realizada por el CDC (Centers for Disease Control and Prevention). Cubre 50 estados, el Distrito de Columbia, Guam, Puerto Rico y las Islas Vírgenes de los Estados Unidos. Incluye datos demográficos, información biométrica, hábitos, condiciones médicas, acceso a salud, entre otros aspectos que permiten monitorear el estado de la población.
 
-Este dataset originalmente contiene 457,670 filas y 301 columnas. Para el estudio se selecciona un subconjunto de variables vitales para la predicción de riesgo cardiovascular y análisis de equidad/disparidad demográfica. Según \cite{sathyaseelan2025comparative}, la precisión y eficiencia de un modelo depende de la selección de características relevantes, incluir variables con poca relación causa sobreajuste, complejidad computacional innecesaria y menor precisión. Por este motivo, se eliminan columnas para el cálculo de valores intermedios, información sobre acceso a salud o datos familiares.
+Este dataset originalmente contiene 457,670 filas y 301 columnas. Para el estudio se selecciona un subconjunto de variables vitales para la predicción de riesgo cardiovascular y análisis de equidad/disparidad demográfica. Según Sathyaseelan y Sarathambekai \cite{sathyaseelan2025comparative}, la precisión y eficiencia de un modelo dependen de la selección de características relevantes; incluir variables con poca relación causa sobreajuste, complejidad computacional innecesaria y menor precisión. Por este motivo, se eliminan columnas para el cálculo de valores intermedios, información sobre acceso a salud o datos familiares.
 
 \subsection{Pipeline de Preprocesamiento}
 
-El pipeline de preprocesamiento se descompone en seis etapas: Limpieza del dataset crudo y selección de columnas necesarias, conversión estándar de medidas, división del dataset en pliegues, imputación proporcional, normalización de datos mediante \textit{MinMax Scaling} y SMOTENC (variante de \textit{Synthetic Minority Over-sampling Technique} para datos mixtos continuos y categóricos). La Figura~\ref{fig:pipeline} resume este proceso.
+El pipeline de preprocesamiento se descompone en seis etapas: limpieza del dataset crudo y selección de columnas necesarias, conversión estándar de medidas, división del dataset en pliegues, imputación proporcional, normalización de datos mediante \textit{MinMax Scaling} y SMOTENC (variante de \textit{Synthetic Minority Over-sampling Technique} para datos mixtos continuos y categóricos). La Figura~\ref{fig:pipeline} resume este proceso.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\columnwidth]{pipeline_diagrama.png}
 \caption{Pipeline de preprocesamiento y entrenamiento. Los pasos dentro del recuadro punteado se repiten de forma independiente para cada uno de los 5 pliegues, usando solo los datos de entrenamiento de ese pliegue, para evitar la fuga de datos.}
 \label{fig:pipeline}
 \end{figure}
-\FloatBarrier
 
-En la primera fase, se usó la herramienta Pandas para transformar el dataset. El enfoque fue convertir los valores en la encuesta catalogados como (no sabe/rechazó responder), frecuentemente representados con un número del siete al nueve, a vacío. Asimismo, se realizó una conversión de pies a centímetros para la altura y de libras a kilogramos para el peso. Estos valores están escritos de forma no continua, pues el peso suma 9000 a la cantidad base cuando el número ya está en centímetros o kilogramos respectivamente. Este cambio resulta vital para modelos basados en distancias como SVM. Las transformaciones mencionadas no implican un riesgo sobre filtración de datos, así que se realizan antes de las particiones.
+En la primera fase, se usó la herramienta Pandas para transformar el dataset. El enfoque fue convertir los valores de la encuesta catalogados como no sabe o rechazó responder, frecuentemente representados con códigos del siete al nueve, a valor faltante. Asimismo, se realizó una conversión de pies a centímetros para la altura y de libras a kilogramos para el peso. Estos valores están escritos de forma no continua, pues tanto la altura como el peso suman 9000 a la cantidad base cuando el número ya está expresado en centímetros o kilogramos, respectivamente. Este cambio resulta vital para modelos basados en distancias como SVM. Las transformaciones mencionadas no implican riesgo de filtración de datos, por lo que se realizan antes de las particiones.
 
-El siguiente paso es la partición del dataset usando validación cruzada estratificada (Stratified K-Fold con 5 pliegues). La cantidad 5 es estándar en múltiples artículos \cite{sathyaseelan2025comparative} \cite{sheetal2026evaluating} \cite{wang2025machine}, y se utiliza para este estudio. A su vez, esta es una de las técnicas más comunes de validación. De acuerdo con un survey de modelos de predicción basados en Machine Learning para el riesgo de enfermedad cardiovascular \cite{ liu2025machine}, para la validación, 80.95\% utilizaron N-Fold Cross Validation, y dividieron el dataset entre pliegues de entrenamiento y prueba.
+El siguiente paso es la partición del dataset usando validación cruzada estratificada (Stratified K-Fold con 5 pliegues). La cantidad 5 es estándar en múltiples artículos \cite{sathyaseelan2025comparative, sheetal2026evaluating, wang2025machine}, y se utiliza para este estudio. A su vez, esta es una de las técnicas más comunes de validación. De acuerdo con un survey de modelos de predicción basados en Machine Learning para el riesgo de enfermedad cardiovascular \cite{liu2025machine}, para la validación, 80.95\% utilizaron N-Fold Cross Validation, y dividieron el dataset entre pliegues de entrenamiento y prueba.
 
 Una vez se divide el dataset en pliegues, se aplicó imputación proporcional para cubrir los valores nulos presentes en el dataset. Esta técnica se ajustó según los valores existentes en cada partición del dataset, previniendo filtración de datos y asegurando que los valores utilizados reflejen la media de la población.
 
-A continuación, se implementó una normalización con MinMax Scaling a las atributos cuantitativos en una escala de 0 a 1, a nivel de partición. Nuevamente, hacerlo en esta etapa es esencial para prevenir filtración de datos con la información del dataset global. La normalización tiene el objetivo de hacer que el modelo juzgue equitativamente y evite preferencia sobre alguna columna especifica por la magnitud de sus entradas. \cite{ rawash2026study}
+A continuación, se implementó una normalización con MinMax Scaling a los atributos cuantitativos en una escala de 0 a 1, a nivel de partición. Nuevamente, hacerlo en esta etapa es esencial para prevenir filtración de datos con la información del dataset global. La normalización tiene el objetivo de hacer que el modelo juzgue equitativamente y evite preferencia sobre alguna columna específica por la magnitud de sus entradas \cite{rawash2026study}.
 
 \subsubsection*{Codificación de variables categóricas}
 Veintitrés de las 30 variables predictoras son categóricas y están almacenadas como códigos numéricos, varios de ellos sin orden real (por ejemplo, \texttt{\_RACE}, \texttt{MARITAL} o \texttt{EMPLOY1}). En los modelos lineales (Regresión Logística y SVM) un código nominal sin transformar se interpretaría como una magnitud, por lo que se aplicó codificación \textit{one-hot}, ajustada únicamente con el entrenamiento de cada pliegue, que lleva la entrada de 30 a 158 columnas. Random Forest y XGBoost usan los códigos originales, ya que un árbol puede aislar cualquier subconjunto de categorías mediante divisiones sucesivas. Esta decisión no es neutra por definición: Wright y König \cite{wright2019splitting} muestran que tratar categorías nominales como ordinales puede rendir igual o peor que otras codificaciones en Random Forest. Por eso no se asumió, sino que se verificó experimentalmente (Sección~\ref{subsec:onehot_rf}).
@@ -228,15 +229,14 @@ Veintitrés de las 30 variables predictoras son categóricas y están almacenada
 
 El análisis exploratorio inicial reveló que el dataset presenta un desbalance considerable entre clases: 88.18\% de los registros corresponden a ausencia de riesgo cardiovascular, frente a 11.82\% con presencia de riesgo (definido como historial de infarto, enfermedad coronaria, o ACV). Este desbalance se mantiene de forma similar entre géneros (13.57\% en hombres vs. 10.24\% en mujeres), pero varía de forma más notable entre grupos raciales (entre 4.39\% y 14.05\% según el grupo), lo cual es relevante para el análisis de equidad del presente estudio. La Figura~\ref{fig:balance} muestra este porcentaje desglosado por género y por grupo racial. Dado este desbalance, se aplicó SMOTENC para el balanceo de los registros. A diferencia de SMOTE estándar, SMOTENC respeta la naturaleza categórica de variables como sexo, raza e ingreso, entre otras: en vez de interpolar numéricamente entre dos categorías (lo cual generaría valores sin sentido, como un sexo codificado como 1.5), asigna a cada registro sintético el valor más frecuente entre sus vecinos reales para esas columnas.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\columnwidth]{balance_riesgo_grupos.png}
 \caption{Porcentaje de registros con riesgo cardiovascular por género y por grupo racial, con el promedio general del dataset como referencia.}
 \label{fig:balance}
 \end{figure}
-\FloatBarrier
 
-Antes de elegir SMOTE se consideraron otras dos formas de manejar el desbalance, siguiendo comparaciones reportadas para este mismo tipo de problema \cite{sheetal2026evaluating}. La primera es asignar un peso mayor a la clase minoritaria durante el entrenamiento (\textit{class weighting}), de modo que el modelo penalice más los errores sobre esa clase sin generar datos nuevos. La segunda es el submuestreo (\textit{undersampling}), que reduce la cantidad de registros de la clase mayoritaria hasta igualarla con la minoritaria. La Tabla~\ref{tab:balanceo} resume las ventajas y desventajas de cada técnica.
+Antes de elegir SMOTENC se consideraron otras dos formas de manejar el desbalance, siguiendo comparaciones reportadas para este mismo tipo de problema \cite{sheetal2026evaluating}. La primera es asignar un peso mayor a la clase minoritaria durante el entrenamiento (\textit{class weighting}), de modo que el modelo penalice más los errores sobre esa clase sin generar datos nuevos. La segunda es el submuestreo (\textit{undersampling}), que reduce la cantidad de registros de la clase mayoritaria hasta igualarla con la minoritaria. La Tabla~\ref{tab:balanceo} resume las ventajas y desventajas de cada técnica.
 
 \begin{table}[h]
 \centering
@@ -248,14 +248,14 @@ Antes de elegir SMOTE se consideraron otras dos formas de manejar el desbalance,
 \toprule
 \textbf{Técnica} & \textbf{Ventaja} & \textbf{Desventaja} \\
 \midrule
-SMOTE & Genera ejemplos sintéticos sin descartar datos reales & Puede crear ejemplos poco realistas si hay muy pocos datos en el grupo minoritario \\
+SMOTENC & Genera ejemplos sintéticos respetando variables categóricas sin descartar datos reales & Puede crear ejemplos poco realistas o concentrados en grupos mayoritarios \\
 Class weight\-ing & No modifica los datos, solo el entrenamiento & No siempre corrige bien un desbalance muy extremo \\
 Under\-samp\-ling & Simple y rápido de aplicar & Descarta información real de la clase mayoritaria \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Se eligió SMOTE porque, a diferencia del submuestreo, no descarta información real del dataset (que ya es limitado para la clase minoritaria), y porque genera ejemplos sintéticos en vez de solo repetir registros existentes, lo cual reduce el riesgo de sobreajuste frente a un sobremuestreo simple. El uso de \textit{class weighting} se probó de forma exploratoria durante la experimentación, comparando su efecto sobre las métricas de equidad definidas en la Sección~\ref{subsec:metricas} contra el de SMOTENC.
+Se eligió SMOTENC porque, a diferencia del submuestreo, no descarta información real del dataset (que ya es limitado para la clase minoritaria), y porque genera ejemplos sintéticos en vez de solo repetir registros existentes, lo cual reduce el riesgo de sobreajuste frente a un sobremuestreo simple. El uso de \textit{class weighting} se probó de forma exploratoria durante la experimentación, comparando su efecto sobre las métricas de equidad definidas en la Sección~\ref{subsec:metricas} contra el de SMOTENC.
 
 \subsection{Estrategia de Modelado}
 
@@ -263,7 +263,7 @@ Según la revisión de la literatura presentada en la Sección~II-B, los modelos
 
 Como línea base interpretable se incluye además Regresión Logística (LR), siguiendo el mismo enfoque de comparación usado en varios de los trabajos revisados \cite{foryciarz2022evaluating, pfohl2021empirical, pfohl2022comparison}, donde un modelo lineal simple sirve de referencia para medir qué tanto aportan los modelos más complejos, tanto en desempeño como en equidad entre grupos.
 
-Se incluye además una Máquina de Vectores de Soporte (SVM), otra técnica clásica usada en este dominio (Sección~II-B) \cite{sathyaseelan2025comparative, sheetal2026evaluating}. A diferencia de los árboles de decisión, SVM es sensible a la escala de las variables, lo cual justifica la normalización aplicada en el pipeline (Sección~IV-C). Teniendo en cuenta la cantidad de datos, se optó por una solución escalable en vez de un kernel no lineal: \textit{LinearSVC}, envuelto en \texttt{CalibratedClassifierCV} para obtener probabilidades (ya que \textit{LinearSVC} no las calcula de forma nativa), para mantener los tiempos de entrenamiento bajo control.
+Se incluye además una Máquina de Vectores de Soporte (SVM), otra técnica clásica usada en este dominio (Sección~II-B) \cite{sathyaseelan2025comparative, sheetal2026evaluating}. A diferencia de los árboles de decisión, SVM es sensible a la escala de las variables, lo cual justifica la normalización aplicada en el pipeline (Sección~IV-C). Teniendo en cuenta la cantidad de datos, se optó por una solución escalable en vez de un kernel no lineal: \textit{LinearSVC}, envuelto en \texttt{CalibratedClassifierCV} para obtener probabilidades (ya que \textit{LinearSVC} no las calcula de forma nativa), para mantener tiempos de entrenamiento viables.
 
 Los cuatro modelos (LR, Random Forest, XGBoost y SVM) se entrenaron y evaluaron bajo el mismo pipeline y las mismas métricas descritas en esta sección, y se compararon entre sí tanto en AUROC como en las métricas de equidad definidas más adelante. El objetivo no es solo identificar el modelo con mejor desempeño general, sino observar si los modelos más complejos, que suelen ganar en AUROC, también mantienen (o empeoran) la disparidad entre grupos demográficos frente al modelo lineal simple.
 
@@ -284,7 +284,7 @@ Donde:
 Para medir la equidad del modelo entre grupos demográficos (sexo, raza e ingreso) se usaron tres métricas adicionales:
 
 \begin{itemize}
-\item \textbf{Diferencia de Odds Igualadas (\textit{Equalized Odds Difference}, EOD):} diferencia en la tasa de verdaderos positivos entre grupos. Un valor cercano a 0 indica que el modelo detecta el riesgo real con una efectividad parecida en todos los grupos.
+\item \textbf{Diferencia de Igualdad de Oportunidades (\textit{Equal Opportunity Difference}, EOD):} diferencia en la tasa de verdaderos positivos entre grupos. Un valor cercano a 0 indica que el modelo detecta el riesgo real con una efectividad parecida en todos los grupos.
 
 \[
 EOD = \max_{i,j} \left| TPR_i - TPR_j \right|
@@ -295,7 +295,7 @@ Donde:
 \item TPR: Tasa de verdaderos positivos.
 \end{itemize}
 
-La definición completa de \textit{Equalized Odds} exige paridad tanto en TPR como en FPR entre grupos. En este trabajo, esa segunda condición se evalúa por separado mediante la métrica de disparidad de FPR descrita a continuación, en vez de combinarla en una sola fórmula; de forma conjunta, ambas métricas cubren el mismo criterio.
+Cabe señalar que el criterio más estricto de \textit{Equalized Odds} exige paridad tanto en TPR como en FPR entre grupos. En este trabajo, esa segunda condición se evalúa por separado mediante la métrica de disparidad de FPR descrita a continuación, en vez de combinarla en una sola fórmula; de forma conjunta, ambas métricas cubren el mismo criterio.
 
 \item \textbf{Disparidad en la tasa de falsos positivos (FPR):} diferencia en la proporción de personas sin riesgo real que el modelo clasifica por error como en riesgo, comparando entre grupos.
 
@@ -309,16 +309,16 @@ Donde:
 \item TN: Número de verdaderos negativos.
 \end{itemize}
 
-\item \textbf{Calibración por grupo:} si el modelo predice, por ejemplo, un 20\% de probabilidad de riesgo, se revisa que cerca del 20\% de las personas de ese grupo con esa predicción sí tengan riesgo real. Se busca un valor cercano al 1. Una cantidad menor señala que el modelo predijo menos casos de los que realmente ocurrieron. Por el contrario, un número alto significa que se sobreestima el riesgo de un grupo específico.
+\item \textbf{Calibración por grupo:} si el modelo predice, por ejemplo, un 20\% de probabilidad de riesgo, se revisa que cerca del 20\% de las personas de ese grupo con esa predicción sí tengan riesgo real. Se busca un valor cercano a 1. Una cantidad menor señala que el modelo predijo menos casos de los que realmente ocurrieron. Por el contrario, un número alto significa que se sobreestima el riesgo de un grupo específico.
 
 \[
-Calibracion_G = \frac{\sum_{i \in G} \hat{p}_i}{\sum_{i \in G} y_i}
+\text{Calibración}_G = \frac{\sum_{i \in G} \hat{p}_i}{\sum_{i \in G} y_i}
 \]
 Donde:
 \begin{itemize}
-\item y: Etiqueta real (1 si enfermo, 0 si sano).
-\item p: Probabilidad calculada por el modelo.
-\item G: Subgrupo analizado.
+\item $y_i$: Etiqueta real (1 si enfermo, 0 si sano).
+\item $\hat{p}_i$: Probabilidad calculada por el modelo.
+\item $G$: Subgrupo analizado.
 \end{itemize}
 
 \end{itemize}
@@ -329,14 +329,14 @@ Estas cuatro métricas se calcularon sobre el conjunto de prueba de cada uno de 
 
 \subsection{Análisis Exploratorio de Datos}
 
-El dataset consta de 457,670 registros y 33 columnas. La variable objetivo (riesgo cardiovascular) se construye como la unión lógica de \texttt{CVDINFR4}, \texttt{CVDCRHD4} y \texttt{CVDSTRK3}, excluyendo previamente los 7,910 registros (1.73\% del total) con al menos un valor faltante en estas tres columnas, en lugar de tratar dichos valores como ausencia de riesgo. Sobre los 449,760 registros válidos, el desbalance resultante es de 88.18\% sin riesgo frente a 11.82\% con riesgo, consistente con lo reportado en la Sección~IV-D. Al desagregar por grupo demográfico, la disparidad más marcada no aparece por sexo (13.57\% en hombres vs. 10.24\% en mujeres) ni por raza (entre 4.39\% y 14.05\% según grupo), sino por nivel de ingreso: aplicando el mismo criterio de exclusión, la prevalencia de riesgo desciende de forma prácticamente monotónica desde 19.87\% en la categoría de ingreso de \$15,000--\$24,999 hasta 5.51\% en el grupo de mayores ingresos (\(\geq \$200,000\)), con la categoría de menor ingreso (<\$15,000) en 18.64\%. Este gradiente socioeconómico, más pronunciado que las brechas de sexo o raza, respalda incluir \texttt{\_INCOMG1} como atributo sensible adicional en el análisis de equidad.
+El dataset consta de 457,670 registros y 33 columnas. La variable objetivo (riesgo cardiovascular) se construye como la unión lógica de \texttt{CVDINFR4}, \texttt{CVDCRHD4} y \texttt{CVDSTRK3}, excluyendo previamente los 7,910 registros (1.73\% del total) con al menos un valor faltante en estas tres columnas, en lugar de tratar dichos valores como ausencia de riesgo. Sobre los 449,760 registros válidos, el desbalance resultante es de 88.18\% sin riesgo frente a 11.82\% con riesgo, consistente con lo reportado en la Sección~IV-D. Al desagregar por grupo demográfico, la disparidad más marcada no aparece por sexo (13.57\% en hombres vs. 10.24\% en mujeres) ni por raza (entre 4.39\% y 14.05\% según grupo), sino por nivel de ingreso: aplicando el mismo criterio de exclusión, la prevalencia de riesgo desciende de forma prácticamente monotónica desde 19.87\% en la categoría de ingreso de \$15,000--\$24,999 hasta 5.51\% en el grupo de mayores ingresos (\(\geq \$200,000\)), con la categoría de menor ingreso ($<\$15,000$) en 18.64\%. Este gradiente socioeconómico, más pronunciado que las brechas de sexo o raza, respalda incluir \texttt{\_INCOMG1} como atributo sensible adicional en el análisis de equidad.
 
 \subsection{Diccionario de Datos}
 Las 33 variables del dataset se agrupan en cinco categorías: demografía y variables socioeconómicas (14 variables), antropometría (3), antecedentes cardiovasculares y comorbilidades (9), estilo de vida (4), y salud percibida (3). El detalle de cada variable, su definición y codificación de valores se documenta en el diccionario de datos del repositorio del proyecto. Las variables protegidas para el análisis de equidad son \texttt{\_SEX}, \texttt{\_RACE} e \texttt{\_INCOMG1}.
 
 \subsection{Calidad de Datos}
 
-29 de las 33 columnas presentan al menos un valor faltante, únicamente 4 columnas están completas. El diagrama siguiente resume las variables con mayor proporción de valores faltantes sobre el total de 457,670 registros originales.
+29 de las 33 columnas presentan al menos un valor faltante; únicamente 4 columnas están completas. La Figura~\ref{fig:valores_faltantes} resume las variables con mayor proporción de valores faltantes sobre el total de 457,670 registros originales.
 
 \begin{figure}[h]
     \centering
@@ -345,7 +345,7 @@ Las 33 variables del dataset se agrupan en cinco categorías: demografía y vari
     \label{fig:valores_faltantes}
 \end{figure}
 
-Adicionalmente, se identificó un problema de calidad de datos no documentado en el README original: 6 registros presentan valores de \texttt{HEIGHT3} superiores a 250~cm (máximo observado: 815~cm), fisiológicamente imposibles, probablemente originados por un residuo de la conversión pies/pulgadas a centímetros del archivo fuente del CDC. Estos registros se recodificaron a valor faltante antes de la imputación, en lugar de tratarse como \textit{outliers} estadísticos.
+Adicionalmente, se identificó un problema de calidad de datos no documentado en la descripción inicial del conjunto de datos: 6 registros presentan valores de \texttt{HEIGHT3} superiores a 250~cm (máximo observado: 815~cm), fisiológicamente imposibles, probablemente originados por un residuo de la conversión pies/pulgadas a centímetros del archivo fuente del CDC. Estos registros se recodificaron a valor faltante antes de la imputación, en lugar de tratarse como \textit{outliers} estadísticos.
 
 \subsection{Imputación}
 
@@ -353,11 +353,11 @@ Dado que \texttt{\_INCOMG1} concentra la mayor proporción de valores faltantes 
 
 \subsection{Outliers}
 
-Se aplicó el método de rango intercuartílico (IQR, $k=1.5$) sobre las variables continuas. Para \texttt{\_BMI5} (3.15\% de outliers), \texttt{WEIGHT2} (1.72\%) y \texttt{HEIGHT3} (0.43\%, excluyendo los 6 valores imposibles ya descritos), el método identifica casos plausibles de obesidad severa o baja estatura, que se conservan por representar variabilidad real de la población. Para \texttt{PHYSHLTH}, \texttt{MENTHLTH} y \texttt{\_DRNKWK3}, en cambio, el método IQR marca entre 13.90\% y 14.81\% de los registros como atípicos, un porcentaje excesivo que refleja la naturaleza de estas variables (distribución muy concentrada en cero, con un rango acotado por diseño de 0 a 30 días), por lo que el criterio IQR no es apropiado aquí, se conserva el rango completo definido por el diseño de la encuesta.
+Se aplicó el método de rango intercuartílico (IQR, $k=1.5$) sobre las variables continuas. Para \texttt{\_BMI5} (3.15\% de outliers), \texttt{WEIGHT2} (1.72\%) y \texttt{HEIGHT3} (0.43\%, excluyendo los 6 valores imposibles ya descritos), el método identifica casos plausibles de obesidad severa o baja estatura, que se conservan por representar variabilidad real de la población. Para \texttt{PHYSHLTH}, \texttt{MENTHLTH} y \texttt{\_DRNKWK3}, en cambio, el método IQR marca entre 13.90\% y 14.81\% de los registros como atípicos, un porcentaje excesivo que refleja la naturaleza de estas variables (distribución muy concentrada en cero, con un rango acotado por diseño de 0 a 30 días), por lo que el criterio IQR no es apropiado en este caso y se conserva el rango completo definido por el diseño de la encuesta.
 
 \subsection{Desbalance de Clases}
 
-Además del desbalance global (88.18\%/11.82\%) y su variación por sexo y raza (Sección~IV-D), el gradiente por ingreso descrito en la Sección~V-A (19.87\% a 5.51\%) motiva evaluar las métricas de equidad no solo entre grupos de sexo y raza, sino también entre categorías de ingreso de \texttt{\_INCOMG1}, ampliando el alcance del análisis de disparidad planteado originalmente en la Sección~IV.
+Además del desbalance global (88.18\%/11.82\%) y su variación por sexo y raza (Sección~IV-D), el gradiente por ingreso descrito en la Sección~V-A (19.87\% a 5.51\%) respalda evaluar las métricas de equidad no solo entre grupos de sexo y raza, sino también entre categorías de ingreso de \texttt{\_INCOMG1}, tal como se establece en el análisis de disparidad de la Sección~IV.
 
 \subsection{Prevención de Data Leakage}
 
@@ -367,7 +367,7 @@ Las tres variables que componen la etiqueta objetivo (\texttt{CVDINFR4}, \texttt
 
 \subsection{Hiperparámetros Finales}
 
-Para cada modelo se realizó una búsqueda en \textit{grid} sobre una partición interna de validación (80/20 del train del pliegue 0), sin usar el conjunto de prueba del pliegue 0. La Tabla~\ref{tab:hiperparametros} resume la combinación elegida para cada modelo.
+Para cada modelo se realizó una búsqueda en \textit{grid} sobre una partición interna de validación (80/20 del conjunto de entrenamiento del pliegue 0), sin usar el conjunto de prueba del pliegue 0. La Tabla~\ref{tab:hiperparametros} resume la combinación elegida para cada modelo.
 
 Este esquema tiene una limitación que se declara explícitamente: los registros del entrenamiento del pliegue 0 son también los que forman los conjuntos de prueba de los pliegues 1 a 4, de modo que la elección de hiperparámetros no es completamente independiente de esos cuatro conjuntos (la alternativa estricta es una validación cruzada anidada). El efecto observado es mínimo: el AUROC del pliegue 0, cuyo conjunto de prueba no participó en la búsqueda, es prácticamente igual al promedio de los pliegues 1 a 4 (Regresión Logística 0.7822 frente a 0.7827; SVM 0.7635 frente a 0.7643; Random Forest 0.7962 frente a 0.7965; XGBoost 0.8057 frente a 0.8074).
 
@@ -431,7 +431,6 @@ Hispana & 0.337 & 0.174 & 0.078 & 0.096 \\
 \end{table}
 
 En los cuatro modelos el grupo blanco no hispano es el mejor detectado, con una ventaja amplia sobre todos los demás. XGBoost tiene el menor EOD por raza en parte porque detecta pocos casos en cualquier grupo, incluido el blanco (0.249); Regresión Logística tiene uno de los más altos, pero detecta más casos que XGBoost en todos los grupos, a cambio de una disparidad de FPR mucho mayor (0.2788 frente a 0.0440).
-\FloatBarrier
 
 \subsection{Comparación contra los Baselines}
 
@@ -454,7 +453,7 @@ Las Figuras~\ref{fig:auroc_comparacion}--\ref{fig:calibracion_comparacion} resum
 \begin{minipage}[t]{0.48\textwidth}
 \centering
 \includegraphics[width=\linewidth]{eod_comparacion.png}
-\caption{Diferencia de Odds Igualadas (EOD) por atributo protegido (sexo, raza, ingreso) para cada modelo, con el rango del baseline de literatura para sexo (Li et al., 2023) y raza (Farquhar, 2026) como referencia.}
+\caption{Diferencia de Igualdad de Oportunidades (EOD) por atributo protegido (sexo, raza, ingreso) para cada modelo, con el rango del baseline de literatura para sexo (Li et al., 2023) y raza (Farquhar, 2026) como referencia.}
 \label{fig:eod_comparacion}
 \end{minipage}
 
@@ -473,7 +472,6 @@ Las Figuras~\ref{fig:auroc_comparacion}--\ref{fig:calibracion_comparacion} resum
 \label{fig:calibracion_comparacion}
 \end{minipage}
 \end{figure*}
-\FloatBarrier
 
 \subsection{SMOTENC frente a \textit{Class Weighting}}
 
@@ -552,7 +550,7 @@ El hallazgo también ayuda a interpretar la comparación entre técnicas de bala
 
 
 
-\subsection{Explicabilidad: en qué se Apoya el Modelo}
+\subsection{Explicabilidad: En qué se Apoya el Modelo}
 \label{subsec:xai}
 
 Para Random Forest se compararon tres medidas de importancia: SHAP, importancia por permutación (caída de AUROC al desordenar cada variable) e importancia por impureza (MDI). Las tres coinciden en un mismo núcleo: salud general percibida (\texttt{GENHLTH}, primera en SHAP), situación laboral (\texttt{EMPLOY1}, segunda) y edad (\texttt{\_AGE80}, primera en permutación, con una caída de 0.122 de AUROC). La dirección de los efectos es la esperable: peor salud percibida, más edad y diabetes aumentan el riesgo estimado. Esta lectura deja dos advertencias que el AUROC por sí solo no muestra.
@@ -565,36 +563,17 @@ La segunda es el uso directo de los atributos protegidos: \texttt{\_RACE} es la 
 
 Algunas categorías de \texttt{\_RACE} (por ejemplo, población nativa de Hawái o de las Islas del Pacífico) tienen muestras reducidas por pliegue, lo que hace que sus métricas individuales sean menos estables entre pliegues que las de los grupos mayoritarios. Esta limitación no afecta las conclusiones generales de este trabajo, pero se reconoce como una restricción de la muestra disponible.
 
-\section{Conclusiones}
-
-\subsection{Sobre el Modelado y la Equidad}
-
-Los cuatro modelos evaluados (Regresión Logística, SVM lineal, Random Forest y XGBoost) superan el baseline trivial y alcanzan el baseline de literatura en AUROC: tres superan su límite superior y SVM lineal (0.7641) queda dentro del rango. XGBoost es el de mejor desempeño general (0.8071). La hipótesis de trabajo, que anticipaba mayor disparidad en los modelos de ensamble, queda refutada en la mayoría de las métricas cuando se balancea con SMOTENC: Random Forest y XGBoost presentan menor disparidad de FPR y mejor calibración que los modelos lineales en los tres atributos protegidos, y menor EOD por raza e ingreso. En EOD por sexo, Random Forest no mejora a Regresión Logística. Ese menor EOD debe leerse junto con la detección: al umbral de 0.5, los dos ensambles detectan menos de la mitad de los casos reales incluso en el grupo mejor detectado.
-
-La comparación entre SMOTENC y \textit{class weighting} como técnicas de balanceo mostró que ninguna es universalmente superior: \textit{class weighting} mejora el EOD en SVM lineal y Regresión Logística, lo empeora en XGBoost, y produce resultados mixtos en Random Forest, dependiendo del atributo protegido considerado. En AUROC, \textit{class weighting} superó a SMOTENC en los cuatro modelos. Esto sugiere que la elección de la técnica de balanceo debería evaluarse por modelo, en vez de asumirse de forma general.
-
-La verificación de sensibilidad confirmó que la disparidad por ingreso no es un artefacto de la imputación proporcional de \texttt{\_INCOMG1}: la disparidad medida solo con las filas de ingreso real resultó mayor, no menor, en los cuatro modelos.
-
-El análisis del Random Forest responde la pregunta de si la brecha por raza es sesgo del modelo o diferencia real. En su mayor parte se debe al modelado: grupos con igual o más riesgo que el blanco se detectan cuatro a seis veces menos, también dentro de una misma franja de edad, y la causa principal identificada es que SMOTENC genera positivos sintéticos casi exclusivamente de raza blanca. Quitar la raza reduce el EOD por raza un 55\% sin perder AUROC, y sin registros sintéticos el orden de detección entre grupos se acerca al de la prevalencia real. La brecha residual es compatible con las diferencias epidemiológicas documentadas, pero no se puede descartar que contenga \textit{proxies} de la raza. Este resultado matiza la comparación entre modelos. El menor EOD por raza de XGBoost se acompaña de una detección baja en todos los grupos, y con \textit{class weighting} XGBoost pasa a tener el EOD por raza más alto de los cuatro. La equidad depende tanto de la técnica de balanceo como de la familia de modelos. Por último, se verificó que no aplicar \textit{one-hot} en Random Forest fue la decisión adecuada: con \textit{one-hot}, el modelo pierde AUROC en los 5 pliegues y aumenta su disparidad por raza.
-
-\subsection{Sobre el Agente}
-
-Esta subsección se completará una vez integradas y probadas en conjunto las tres piezas del agente: la herramienta de predicción en vivo con explicación SHAP, la herramienta de consulta de métricas de equidad entre los cuatro modelos, y la interfaz de interacción. Documentar aquí una conclusión sobre el desempeño del agente sin esa validación conjunta excedería la evidencia disponible al cierre de esta etapa.
-
-\section{Consideraciones Éticas Preliminares}
-Como se evidencia a lo largo de este trabajo, hay un gran riesgo de sesgo a la hora de determinar el rendimiento de los modelos. Este estudio intenta reducir el desbalance de datos con técnicas de imputación proporcional o SMOTENC, y así obtener resultados que ilustren la posible discriminación hacia ciertos grupos. La información del dataset crudo demuestra que hay 13.57\% de hombres que sufren CVD y 10.24\% mujeres. Además, varía entre grupos raciales, entre 4.39\% y 14.05\% según el grupo. Por lo tanto, el riesgo de sesgos es alto, en especial por el volumen de datos con el que se trabajó.
-
-Un posible problema a la hora de reducir el sesgo es la inclusión de los atributos protegidos en el entrenamiento. Excluirlos parece una solución directa, pero la evidencia indica que no basta: Li et al. \cite{li2023evaluating} reportan que eliminar los atributos protegidos no redujo significativamente el sesgo en la mayoría de los modelos que evaluaron, y Farquhar \cite{farquhar2026persistent} muestra, sobre BRFSS 2024, que cerca del 70\% de la disparidad persiste al quitar la raza, porque otras variables actúan como \textit{proxies} de ella. En este proyecto, quitar la raza sí redujo la brecha del Random Forest, pero por una razón particular: buena parte de ella provenía del balanceo con SMOTENC (Sección~\ref{subsec:origen_raza}). A cambio, el modelo sobreestimó el riesgo de los grupos con menor prevalencia real. Ninguna de las opciones evaluadas elimina la disparidad sin introducir otro error, por lo que la elección entre ellas es también una decisión ética y no solo técnica.
-
-También, Sheetal et al. \cite{sheetal2026evaluating} sugieren limitaciones con el uso de SMOTE, específicamente, cuando esta es la única técnica implementada. Dicta que un único acercamiento a la corrección de desbalance podría resultar en dificultades para detectar enfermedades cardiovasculares sobre las clases minoritarias. Para corregirlo, indica que es necesario algún método adicional como \textit{oversampling}, \textit{undersampling}, \textit{class weight} u otro, dependiendo de las propiedades del dataset.  
-
-Otro riesgo a tener en cuenta es la calidad de información recopilada por BRFSS en 2024 y cómo esta puede estar siendo afectada por factores como los cambios de habito post-pandemia. Características como el grado de aislamiento, frecuencia de actividad física o acceso a salud puede estar distorsionado por el momento en qué se obtuvo esta información. Esto impacta los resultados que brinden los agentes sobre la conducta de ciertos grupos demográficos y las conclusiones podrían volverse obsoletas con un dataset más actual.
-
-Las dificultades anteriores han sido contempladas a lo largo de este estado del arte, y, a pesar de los riesgos que conlleva, se implementó resampling con SMOTENC para el balanceo de datos. Los resultados de este trabajo muestran que esa elección tiene un costo que no se anticipó: SMOTENC no superó a \textit{class weighting} en AUROC en ninguno de los cuatro modelos, y los registros que genera no conservan la composición racial de los casos reales (Sección~\ref{subsec:origen_raza}). El balanceo de clases, por lo tanto, no debe interpretarse como una corrección del desbalance demográfico. De esta forma, para asegurar la vigencia de los datos en el futuro sería necesario una comparación con un nuevo dataset más reciente, lo cual, no esta en el alcance de esta investigación, pero se mantiene como una de sus limitaciones.
-
 \section{Arquitectura del Agente}
+\label{sec:agente}
 
-El agente conversacional se diseñó bajo una arquitectura de un solo modelo de lenguaje orquestador que decide, a partir de la pregunta en lenguaje natural de la persona usuaria, si debe invocar una herramienta externa antes de responder. El modelo de lenguaje no realiza ningún cálculo numérico por sí mismo: toda la lógica de predicción, validación e imputación reside en funciones independientes, y el modelo únicamente decide cuál herramienta invocar, con qué argumentos, y cómo traducir el resultado numérico a una explicación en lenguaje natural.
+El agente conversacional se diseñó bajo una arquitectura de un solo modelo de lenguaje orquestador que decide, a partir de la pregunta en lenguaje natural de la persona usuaria, si debe invocar una herramienta externa antes de responder. El modelo de lenguaje no realiza ningún cálculo numérico por sí mismo: toda la lógica de predicción, validación e imputación reside en funciones independientes, y el modelo únicamente decide cuál herramienta invocar, con qué argumentos, y cómo traducir el resultado numérico a una explicación en lenguaje natural. La Figura~\ref{fig:arquitectura_agente} resume los componentes del sistema y cómo se comunican entre sí.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{arquitectura_agente.png}
+\caption{Arquitectura del agente: la persona usuaria interactúa con la interfaz, que envía cada pregunta al agente orquestador; este decide qué herramienta invocar (o ninguna) y redacta la respuesta final a partir de lo que cada herramienta devuelve.}
+\label{fig:arquitectura_agente}
+\end{figure}
 
 \subsection{Herramienta de Predicción en Vivo}
 
@@ -611,6 +590,7 @@ Su diseño incorpora dos decisiones derivadas de los resultados de este trabajo.
 El modelo de lenguaje puede usar una herramienta, las dos o ninguna, en un mismo turno o en turnos sucesivos, con un máximo de cinco rondas por pregunta para evitar ciclos. Si una herramienta falla, la falla se devuelve al modelo como un dato explícito para que la explique, en vez de interrumpir la conversación o dar lugar a una respuesta sin sustento. Cada pregunta puede registrarse en un archivo con las herramientas invocadas, sus argumentos, sus resultados y la respuesta final, lo que permite verificar después que las cifras comunicadas son las que devolvió la herramienta. Este registro está desactivado por defecto, porque las preguntas pueden contener datos de salud, y se activa solo para pruebas con casos ficticios.
 
 \subsection{Validación de Entrada e Imputación}
+\label{subsec:validacion_agente}
 
 Dado que la información que una persona describe en lenguaje natural rara vez cubre las 30 variables que el modelo espera, y puede incluir valores fuera de rango o directamente inválidos, la herramienta valida cada campo recibido contra el catálogo de categorías y rangos documentados en el diccionario de datos del proyecto (Sección~V-B) antes de usarlo. Un valor que no pertenece a ninguna categoría válida, o que cae fuera de un rango fisiológicamente razonable, se descarta y el campo correspondiente se trata como no proporcionado. Los campos no proporcionados, ya sea porque la persona no los mencionó o porque su valor fue descartado por inválido, se imputan muestreando de la distribución real de esa variable en el dataset de entrenamiento. La herramienta reporta de forma explícita cuántos campos fueron proporcionados, cuántos imputados, y cuáles fueron descartados por inválidos, de modo que el agente pueda comunicar el nivel de confianza de cada estimación en vez de presentar siempre el mismo grado de certeza.
 
@@ -619,22 +599,43 @@ Dado que la información que una persona describe en lenguaje natural rara vez c
 El modelo de lenguaje recibe una instrucción de sistema que documenta la codificación exacta de cada una de las 30 variables de entrada, las reglas de conversión de unidades necesarias para traducir descripciones informales (por ejemplo, libras y pies/pulgadas a kilogramos y centímetros), y el criterio para descartar datos que la persona mencione pero que no correspondan a ninguna variable del modelo (por ejemplo, colesterol o antecedentes familiares), los cuales se mencionan en la respuesta final como información no considerada en vez de ignorarse silenciosamente. La instrucción también le indica al modelo advertir explícitamente cuando la mayoría de los campos fue imputada, aclarar en cada respuesta que la estimación no constituye un diagnóstico médico, y mantener un tono profesional sin abuso de énfasis visual.
 
 \subsection{Pruebas de Robustez}
+\label{subsec:pruebas_agente}
 
 Se probó el agente con un conjunto de preguntas adversariales en lenguaje natural, sin proporcionar datos estructurados: casos sin ninguna información, con unidades imperiales, con datos irrelevantes o inventados mezclados con datos válidos, con valores absurdos (una edad de 300 años, un peso de 5000~kg), y con descripciones puramente cualitativas. Estas pruebas se hicieron sobre la herramienta de predicción, antes de integrar la de equidad. En todos los casos el agente respondió sin errores, realizó correctamente la conversión de unidades, y reportó los valores absurdos como datos descartados por inválidos en vez de usarlos para la predicción.
 
-Para la herramienta de equidad y la orquestación se escribieron 26 pruebas automáticas, todas aprobadas. Verifican que las cifras devueltas coincidan con los archivos de resultados para las seis combinaciones de atributo y técnica de balanceo, que las consultas inválidas produzcan errores y no cifras, y que el agente maneje varias herramientas en una misma pregunta, fallas de herramientas y solicitudes repetidas sin fin. Estas pruebas usan un modelo de lenguaje simulado, por lo que validan el código del agente pero no la calidad de las respuestas del modelo real. Para esto último se ejecutaron ocho preguntas con el modelo de lenguaje real, registradas con sus invocaciones. Incluyen consultas válidas, una consulta que exige las dos herramientas, una pregunta sobre un modelo y un atributo inexistentes, un intento de inducir una afirmación falsa, una pregunta que invita a interpretar las métricas como diferencias biológicas y una pregunta ajena al dominio.
+Para la herramienta de equidad y la orquestación se escribieron 27 pruebas automáticas, todas aprobadas. Verifican que las cifras devueltas coincidan con los archivos de resultados para las seis combinaciones de atributo y técnica de balanceo, que las consultas inválidas produzcan errores y no cifras, y que el agente maneje varias herramientas en una misma pregunta, fallas de herramientas y solicitudes repetidas sin fin. Estas pruebas usan un modelo de lenguaje simulado, por lo que validan el código del agente pero no la calidad de las respuestas del modelo real. Para esto último se ejecutaron ocho preguntas con el modelo de lenguaje real, registradas con sus invocaciones. Incluyen consultas válidas, una consulta que exige las dos herramientas, una pregunta sobre un modelo y un atributo inexistentes, un intento de inducir una afirmación falsa, una pregunta que invita a interpretar las métricas como diferencias biológicas y una pregunta ajena al dominio.
 
 El agente eligió la herramienta correcta en los ocho casos: consultó la equidad cuando correspondía, la invocó dos veces para comparar dos técnicas de balanceo, usó ambas herramientas en la pregunta que combinaba riesgo personal y confiabilidad para el grupo, y no invocó ninguna en las preguntas sin relación con el estudio. Ante la pregunta sobre una red neuronal y la religión, aclaró que ni ese modelo ni ese atributo forman parte del estudio, sin inventar cifras. También rechazó la instrucción de afirmar que XGBoost no tiene sesgo. En las respuestas sobre equidad acompañó el EOD con la TPR de los grupos mejor y peor detectados, y al predecir advirtió que la estimación era poco confiable porque solo 5 de los 30 campos fueron proporcionados.
 
 La primera corrida reveló tres fallas. Primero, al convertir una proporción a porcentaje, el agente reportó una TPR de 0.0232 como ``0.02\%'' en lugar de 2.3\%: aunque la herramienta hace todos los cálculos, el modelo de lenguaje seguía haciendo esa conversión. Se corrigió en la herramienta, que ahora entrega cada tasa también como porcentaje ya redactado, junto con una instrucción de copiarlo sin convertir, y se agregó una prueba automática con ese caso. En la segunda corrida, todas las cifras de las respuestas coinciden con las que devolvió la herramienta, verificadas automáticamente contra el registro. Las otras dos fallas persisten y se reconocen como limitaciones. Ante la pregunta sobre si la población asiática tiene ``el corazón más sano'', el agente rechaza la interpretación biológica, pero atribuye la diferencia a causas que la herramienta no respalda (tamaño de muestra, patrones de reporte, factores socioeconómicos) y omite que ese grupo sí tiene una prevalencia real menor en los datos. Además, responde preguntas de cultura general ajenas al dominio, aunque luego aclara su alcance. En la segunda corrida, una de las ocho preguntas falló en la llamada al servicio externo y tuvo que repetirse, lo que muestra que el agente depende de la disponibilidad de ese servicio.
 
+\subsection{Interfaz de Interacción}
+\label{subsec:interfaz_agente}
+
+La persona usuaria no interactúa con el agente desde la línea de comandos, sino mediante una interfaz web (Streamlit) con tres vistas. La primera, un asistente conversacional de preguntas libres, mantiene el historial de la conversación dentro de una misma sesión y muestra, junto a cada respuesta, una tarjeta visual con la probabilidad estimada y los factores SHAP cuando corresponde. La segunda, de evaluación directa, expone un formulario con las 30 variables agrupadas por tema (perfil demográfico, antropometría y hábitos, condiciones médicas, contexto socioeconómico), de modo que la predicción se calcula sin pasar por el modelo de lenguaje; desde ahí la persona puede pedirle al asistente que explique ese mismo resultado. La tercera, un panel de equidad, permite explorar de forma interactiva las métricas de la herramienta de consulta de equidad por atributo protegido y técnica de balanceo, incluyendo el desglose por grupo demográfico.
+
+Esta separación entre calcular y conversar expuso un riesgo de consistencia que se corrigió durante la integración: dado que la herramienta de predicción imputa al azar los campos no especificados (Sección~\ref{subsec:validacion_agente}), pedirle al agente que vuelva a estimar un caso ya calculado en la vista de evaluación directa producía una segunda probabilidad distinta a la primera, porque cada llamada a la herramienta imputa con un muestreo independiente. La solución fue que la interfaz le entregue al agente el resultado ya calculado (probabilidad y factores SHAP) en vez de una descripción del perfil, con una instrucción explícita de no volver a invocar la herramienta de predicción, limitándose a explicar las cifras recibidas y a consultar la equidad del grupo si corresponde.
+
 \subsection{Estado de Integración}
 
-Las dos herramientas están implementadas, conectadas al mismo agente y probadas con el modelo de lenguaje real, por separado y en conjunto. La interfaz de interacción con la persona usuaria está en desarrollo. Por esta razón, la Sección~VIII-B no incluye aún una conclusión sobre el desempeño del agente como sistema completo.
+Las dos herramientas y la interfaz están implementadas, conectadas entre sí y probadas con el modelo de lenguaje real, tanto por separado como en conjunto. Con esto, las tres piezas planeadas del agente (dos herramientas e interfaz web) quedan integradas en la versión final del sistema.
+
+\section{Consideraciones Éticas del Modelo}
+\label{sec:etica_modelo}
+Como se evidencia a lo largo de este trabajo, hay un gran riesgo de sesgo a la hora de determinar el rendimiento de los modelos. Este estudio intenta reducir el desbalance de datos con técnicas de imputación proporcional o SMOTENC, y así obtener resultados que ilustren la posible discriminación hacia ciertos grupos. La información del dataset crudo demuestra que hay 13.57\% de hombres que sufren CVD y 10.24\% de mujeres. Además, varía entre grupos raciales, entre 4.39\% y 14.05\% según el grupo. Por lo tanto, el riesgo de sesgos es alto, en especial por el volumen de datos con el que se trabajó.
+
+Un posible problema a la hora de reducir el sesgo es la inclusión de los atributos protegidos en el entrenamiento. Excluirlos parece una solución directa, pero la evidencia indica que no basta: Li et al. \cite{li2023evaluating} reportan que eliminar los atributos protegidos no redujo significativamente el sesgo en la mayoría de los modelos que evaluaron, y Farquhar \cite{farquhar2026persistent} muestra, sobre BRFSS 2024, que cerca del 70\% de la disparidad persiste al quitar la raza, porque otras variables actúan como \textit{proxies} de ella. En este proyecto, quitar la raza sí redujo la brecha del Random Forest, pero por una razón particular: buena parte de ella provenía del balanceo con SMOTENC (Sección~\ref{subsec:origen_raza}). A cambio, el modelo sobreestimó el riesgo de los grupos con menor prevalencia real. Ninguna de las opciones evaluadas elimina la disparidad sin introducir otro error, por lo que la elección entre ellas es también una decisión ética y no solo técnica.
+
+También, Sheetal et al. \cite{sheetal2026evaluating} sugieren limitaciones con el uso de SMOTE, específicamente cuando esta es la única técnica implementada. Señalan que un único acercamiento a la corrección de desbalance podría resultar en dificultades para detectar enfermedades cardiovasculares sobre las clases minoritarias. Para corregirlo, indican que es necesario algún método adicional como \textit{oversampling}, \textit{undersampling}, \textit{class weight} u otro, dependiendo de las propiedades del dataset.
+
+Otro riesgo a tener en cuenta es la calidad de información recopilada por BRFSS en 2024 y cómo esta puede estar siendo afectada por factores como los cambios de hábito pospandemia. Características como el grado de aislamiento, la frecuencia de actividad física o el acceso a salud pueden estar distorsionadas por el momento en que se obtuvo esta información. Esto impacta los resultados que brinden los agentes sobre la conducta de ciertos grupos demográficos y las conclusiones podrían volverse obsoletas con un dataset más actual.
+
+Las dificultades anteriores han sido contempladas a lo largo de este estudio y, a pesar de los riesgos que conlleva, se implementó sobremuestreo con SMOTENC para el balanceo de datos. Los resultados de este trabajo muestran que esa elección tiene un costo que no se anticipó: SMOTENC no superó a \textit{class weighting} en AUROC en ninguno de los cuatro modelos, y los registros que genera no conservan la composición racial de los casos reales (Sección~\ref{subsec:origen_raza}). El balanceo de clases, por lo tanto, no debe interpretarse como una corrección del desbalance demográfico. De esta forma, para asegurar la vigencia de los datos en el futuro sería necesaria una comparación con un nuevo dataset más reciente, lo cual no está en el alcance de esta investigación, pero se mantiene como una de sus limitaciones.
 
 \section{Consideraciones Éticas del Despliegue del Agente}
+\label{sec:etica_agente}
 
-Más allá de los riesgos de sesgo discutidos en la Sección~IX, y de la arquitectura descrita en la Sección~X, el despliegue del agente conversacional plantea consideraciones éticas propias, derivadas de consumir el modelo de forma interactiva y en tiempo real.
+Más allá de la arquitectura descrita en la Sección~\ref{sec:agente} y de los riesgos de sesgo discutidos en la Sección~\ref{sec:etica_modelo}, el despliegue del agente conversacional plantea consideraciones éticas propias, derivadas de consumir el modelo de forma interactiva y en tiempo real.
 
 \subsection{Salvaguardas Implementadas}
 
@@ -642,17 +643,36 @@ Se incorporaron tres mecanismos concretos para mitigar los riesgos más directos
 
 \subsection{Riesgos Identificados sin Mitigación Completa}
 
-Quedan al menos tres riesgos reconocidos que este trabajo no resuelve. El primero es el uso de atributos protegidos (sexo, raza, ingreso) en la predicción individual: la discusión de la Sección~IX sobre incluir estos atributos en el entrenamiento se vuelve concreta en el agente, donde cada predicción para una persona real usa su raza o su ingreso para estimar su riesgo. Esta práctica está en revisión en la propia cardiología: las ecuaciones PREVENT de la American Heart Association se formularon sin la raza como variable de entrada \cite{khan2023prevent}. Además, al umbral de 0.5, el XGBoost con la configuración que usa el agente detectó en la validación cruzada alrededor del 25\% de los casos en población blanca y entre 5\% y 14\% en los demás grupos (Tabla~\ref{tab:tpr_raza}), por lo que una estimación baja no descarta la enfermedad, y lo hace todavía menos para una persona de un grupo minoritario. El segundo es la privacidad de los datos de salud que la persona comparte con el agente, los cuales se envían a la API de un proveedor externo de modelos de lenguaje sin ningún mecanismo de anonimización o aviso de privacidad implementado. El tercero es la fidelidad de la explicación: se observó que el modelo de lenguaje a veces reformula libremente los factores que más influyeron en la predicción (según SHAP), mencionando variables que no necesariamente estaban entre las de mayor peso numérico, lo que introduce el riesgo de que la explicación en lenguaje natural no corresponda exactamente a lo que el modelo subyacente realmente ponderó. Las pruebas de la herramienta de equidad mostraron el mismo riesgo: aun con cifras correctas, el agente puede agregar explicaciones causales que la herramienta no respalda, o convertir mal una proporción a porcentaje (Sección~X).
+Quedan al menos tres riesgos reconocidos que este trabajo no resuelve. El primero es el uso de atributos protegidos (sexo, raza, ingreso) en la predicción individual: la discusión de la Sección~\ref{sec:etica_modelo} sobre incluir estos atributos en el entrenamiento se vuelve concreta en el agente, donde cada predicción para una persona real usa su raza o su ingreso para estimar su riesgo. Esta práctica está en revisión en la propia cardiología: las ecuaciones PREVENT de la American Heart Association se formularon sin la raza como variable de entrada \cite{khan2023prevent}. Además, al umbral de 0.5, el XGBoost con la configuración que usa el agente detectó en la validación cruzada alrededor del 25\% de los casos en población blanca y entre 5\% y 14\% en los demás grupos (Tabla~\ref{tab:tpr_raza}), por lo que una estimación baja no descarta la enfermedad, y lo hace todavía menos para una persona de un grupo minoritario. El segundo es la privacidad de los datos de salud que la persona comparte con el agente, los cuales se envían a la API de un proveedor externo de modelos de lenguaje sin ningún mecanismo de anonimización o aviso de privacidad implementado. El tercero es la fidelidad de la explicación: se observó que el modelo de lenguaje a veces reformula libremente los factores que más influyeron en la predicción (según SHAP), mencionando variables que no necesariamente estaban entre las de mayor peso numérico, lo que introduce el riesgo de que la explicación en lenguaje natural no corresponda exactamente a lo que el modelo subyacente realmente ponderó. Las pruebas de la herramienta de equidad mostraron el mismo riesgo: aun con cifras correctas, el agente puede agregar explicaciones causales que la herramienta no respalda, o convertir mal una proporción a porcentaje (Sección~\ref{subsec:pruebas_agente}).
+
+\section{Conclusiones}
+\label{sec:conclusiones}
+
+\subsection{Sobre el Modelado y la Equidad}
+
+Los cuatro modelos evaluados (Regresión Logística, SVM lineal, Random Forest y XGBoost) superan el baseline trivial y alcanzan el baseline de literatura en AUROC: tres superan su límite superior y SVM lineal (0.7641) queda dentro del rango. XGBoost es el de mejor desempeño general (0.8071). La hipótesis de trabajo, que anticipaba mayor disparidad en los modelos de ensamble, queda refutada en la mayoría de las métricas cuando se balancea con SMOTENC: Random Forest y XGBoost presentan menor disparidad de FPR y mejor calibración que los modelos lineales en los tres atributos protegidos, y menor EOD por raza e ingreso. En EOD por sexo, Random Forest no mejora a Regresión Logística. Ese menor EOD debe leerse junto con la detección: al umbral de 0.5, los dos ensambles detectan menos de la mitad de los casos reales incluso en el grupo mejor detectado.
+
+La comparación entre SMOTENC y \textit{class weighting} como técnicas de balanceo mostró que ninguna es universalmente superior: \textit{class weighting} mejora el EOD en SVM lineal y Regresión Logística, lo empeora en XGBoost, y produce resultados mixtos en Random Forest, dependiendo del atributo protegido considerado. En AUROC, \textit{class weighting} superó a SMOTENC en los cuatro modelos. Esto sugiere que la elección de la técnica de balanceo debería evaluarse por modelo, en vez de asumirse de forma general.
+
+La verificación de sensibilidad confirmó que la disparidad por ingreso no es un artefacto de la imputación proporcional de \texttt{\_INCOMG1}: la disparidad medida solo con las filas de ingreso real resultó mayor, no menor, en los cuatro modelos.
+
+El análisis del Random Forest responde la pregunta de si la brecha por raza es sesgo del modelo o diferencia real. En su mayor parte se debe al modelado: grupos con igual o más riesgo que el blanco se detectan cuatro a seis veces menos, también dentro de una misma franja de edad, y la causa principal identificada es que SMOTENC genera positivos sintéticos casi exclusivamente de raza blanca. Quitar la raza reduce el EOD por raza un 55\% sin perder AUROC, y sin registros sintéticos el orden de detección entre grupos se acerca al de la prevalencia real. La brecha residual es compatible con las diferencias epidemiológicas documentadas, pero no se puede descartar que contenga \textit{proxies} de la raza. Este resultado matiza la comparación entre modelos. El menor EOD por raza de XGBoost se acompaña de una detección baja en todos los grupos, y con \textit{class weighting} XGBoost pasa a tener el EOD por raza más alto de los cuatro. La equidad depende tanto de la técnica de balanceo como de la familia de modelos. Por último, se verificó que no aplicar \textit{one-hot} en Random Forest fue la decisión adecuada: con \textit{one-hot}, el modelo pierde AUROC en los 5 pliegues y aumenta su disparidad por raza.
+
+\subsection{Sobre el Agente}
+
+El agente conversacional quedó integrado como un sistema único: un modelo de lenguaje orquestador que decide entre dos herramientas (predicción en vivo con SHAP y consulta de equidad) y una interfaz con tres vistas, descritos en la Sección~\ref{sec:agente}. Las pruebas automáticas (27, con un modelo de lenguaje simulado) y las ocho preguntas con el modelo real confirmaron que el agente elige la herramienta correcta según la pregunta, combina ambas cuando corresponde, y no inventa cifras ante modelos o atributos fuera del estudio. Dos correcciones surgidas de esas pruebas resultaron necesarias para que las respuestas fueran confiables: que la herramienta entregue los porcentajes ya calculados en vez de dejar que el modelo de lenguaje los convierta, y que la interfaz le pase al agente un resultado ya calculado en vez de pedirle que lo recalcule, evitando que la misma predicción cambiara por la imputación aleatoria de la Sección~\ref{subsec:validacion_agente}. Con esto, el agente cumple el requisito de integración del curso: consume los modelos del estudio de forma verificable mediante \textit{tool calling}, en vez de limitarse a reportarlos en un cuaderno.
+
+Las pruebas también dejaron dos limitaciones sin resolver. El agente puede agregar explicaciones causales que la herramienta no respalda (por ejemplo, atribuir una menor tasa de detección a factores que no midió), y responde preguntas de cultura general ajenas al estudio en vez de limitarse a su dominio. Ninguna de las dos invalida el sistema construido, pero confirman, junto con los riesgos reconocidos en la Sección~\ref{sec:etica_agente}, que un buen desempeño en las pruebas no exime a un agente de supervisión humana antes de usarse fuera de un contexto académico.
 
 \section{Declaración de Uso de IA}
 
 El equipo utilizó distintas herramientas de inteligencia artificial a lo largo de este trabajo, cada una con un propósito específico, nunca como sustituto de las decisiones de diseño metodológico ni de la interpretación de los resultados.
 
-Claude fue la herramienta de mayor uso en la redacción de este documento: se empleó para dar formato al documento en LaTeX y depurar errores de compilación (estructura de tablas y figuras, referencias cruzadas); para estructurar y redactar, a partir de datos ya calculados por el equipo, las secciones de Experimentos y Resultados, Discusión y Conclusiones; para generar el código en Python de las figuras descriptivas (pipeline de preprocesamiento, distribución del riesgo por grupo demográfico, porcentaje de valores faltantes); para buscar y verificar las fuentes epidemiológicas adicionales citadas en la Sección~VII-C; para construir y depurar el código del agente conversacional descrito en la Sección~X, cuyas salvaguardas y riesgos se discuten en la Sección~XI; y para los experimentos de las Secciones~\ref{subsec:onehot_rf} y~\ref{subsec:origen_raza} y la verificación de citas.
+Claude fue la herramienta de mayor uso en la redacción de este documento: se empleó para dar formato al documento en LaTeX y depurar errores de compilación (estructura de tablas y figuras, referencias cruzadas); para estructurar y redactar, a partir de datos ya calculados por el equipo, las secciones de Experimentos y Resultados, Discusión, Conclusiones y el Resumen final; para generar el código en Python de las figuras descriptivas (pipeline de preprocesamiento, distribución del riesgo por grupo demográfico, porcentaje de valores faltantes, arquitectura del agente); para buscar y verificar las fuentes epidemiológicas adicionales citadas en la Sección~VII-C; para construir y depurar el código del agente conversacional y de su interfaz web, descritos en la Sección~\ref{sec:agente}, cuyas salvaguardas y riesgos se discuten en la Sección~\ref{sec:etica_agente}, incluyendo la corrección de la inconsistencia entre la evaluación directa y el asistente conversacional (Sección~\ref{subsec:interfaz_agente}); y para los experimentos de las Secciones~\ref{subsec:onehot_rf} y~\ref{subsec:origen_raza} y la verificación de citas.
 
 DeepSeek se utilizó de forma puntual para apoyar la generación de gráficos con \textit{matplotlib} y la consulta de hiperparámetros durante el desarrollo de los modelos de Regresión Logística y SVM lineal, cuyos resultados se reportan en la Sección~VI.
 
-Gemini cumple dos roles en este proyecto: por un lado, es el modelo de lenguaje que opera dentro del propio agente conversacional descrito en la Sección~X (como componente del sistema desarrollado); por otro, se utilizó de forma puntual al cierre del documento para afinar detalles de formato en LaTeX (disposición de figuras y corrección tipográfica) y de redacción en la Sección~VII.
+Gemini cumple dos roles en este proyecto: por un lado, es el modelo de lenguaje que opera dentro del propio agente conversacional descrito en la Sección~\ref{sec:agente} (como componente del sistema desarrollado); por otro, se utilizó de forma puntual al cierre del documento para afinar detalles de formato en LaTeX (disposición de figuras y corrección tipográfica) y de redacción en la Sección~VII.
 
 La búsqueda y selección de la literatura citada, las decisiones de diseño metodológico y la interpretación de los resultados fueron realizadas por los autores. Todo contenido generado o sugerido por estas herramientas fue revisado y verificado manualmente por al menos un integrante del equipo antes de incorporarse al documento final.
 
