@@ -6,5 +6,6 @@ NOTAS-REVISION.md
 data_procesada/
 agente/modelo/
 LINK_GITHUB.txt
+LINK_DEMO_AGENTE.txt
 .env
 .venv/
